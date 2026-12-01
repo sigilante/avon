@@ -447,6 +447,40 @@ TEST(deferred_roots_change_nothing_with_church_words) {
     free(c9);
 }
 
+TEST(a_fire_that_would_crowd_the_node_cap_declines_under_templates) {
+    char *c = numeral(300);
+    REQUIRE(c);
+    size_t len = 2 * strlen(c) + 256;
+    char *src = malloc(len);
+    REQUIRE(src);
+    snprintf(src, len, "(%s) %s %s f x", av_church_pinned(AV_COP_MUL), c, c);
+    av_arena *a = av_arena_new(1u << 14);
+    av_parse_error pe;
+    const char *err = NULL;
+    REQUIRE(a && av_church_on(a, &err));
+    uint32_t t = av_parse(a, src, strlen(src), &pe);
+    av_tmplset *ts = av_templates_discover(a, t, 2, &err);
+    REQUIRE(ts);
+    t = av_jets_match(a, t);
+    REQUIRE(t != AV_NONE && av_templates_bind(a, ts, t));
+    av_templates_free(ts);
+    REQUIRE(av_church_hold(a, t, NULL, NULL));
+    av_opts o = av_opts_default();
+    o.strategy = AV_SHARE;
+    o.templates = true;
+    o.church = true;
+    o.max_nodes = 100000;
+    av_root_push(a, &t);
+    av_result r = av_reduce(a, t, &o);
+    av_root_pop(a);
+    CHECK_EQ(r.status, AV_NORMAL);
+    CHECK_EQ(r.church_ops, 0);
+    CHECK(r.church_declines >= 1);
+    av_arena_free(a);
+    free(c);
+    free(src);
+}
+
 TEST_MAIN(
     TEST_CASE(a_church_word_prints_hashes_and_jams_as_its_numeral),
     TEST_CASE(a_church_word_unfolds_in_one_step),
@@ -460,4 +494,5 @@ TEST_MAIN(
     TEST_CASE(a_shared_partial_numeral_is_left_as_the_term_leaves_it),
     TEST_CASE(every_operation_agrees_with_copy_mode_under_templates),
     TEST_CASE(deferred_roots_change_nothing_with_church_words),
+    TEST_CASE(a_fire_that_would_crowd_the_node_cap_declines_under_templates),
 )
