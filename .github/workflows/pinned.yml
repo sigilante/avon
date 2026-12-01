@@ -2,8 +2,8 @@
 # tests/pins.sh pins: every fixture regenerates byte for byte from its
 # exporter (make fixtures-check), and the selfhost, SKIjack-0 and
 # full-language front-end checks pass against SKIjack; and, in a job of
-# their own, the five witness checks and the word, template, Y and
-# interpreter proofs pass
+# their own, the five witness checks and the word, Church numeral,
+# template, Y and interpreter proofs pass
 # against lean-ski.  The pure-S
 # paper's scripts are a private repository; hider-check stays manual, and
 # refuses a checkout off its pin.
@@ -68,7 +68,7 @@ jobs:
   # Avon's tables against lean-ski's checkers and prover, at lean-ski's pin:
   # make witness-check, jet-witness-check, probe-witness-check,
   # zk-jet-witness-check and p2-witness-check (docs/TESTING.md); and
-# words-lean-check, templates-lean-check, fix-lean-check,
+# words-lean-check, church-lean-check, templates-lean-check, fix-lean-check,
 # interp-lean-check and jets-lean-check, the word, template, Y and
 # interpreter proofs and jets in a run.
   lean-ski:
@@ -121,11 +121,13 @@ jobs:
         run: make CC=$CC zk-jet-witness-check
       - name: p2 witness check
         run: make CC=$CC p2-witness-check
-      - name: the modules lean/Words.lean, Templates.lean, Fix.lean and Interp.lean import
+      - name: the modules lean/Words.lean, Church.lean, Templates.lean, Fix.lean and Interp.lean import
         working-directory: ext/lean-ski
         run: lake build Ski.BitArith Ski.Words Ski.Compile Ski.Abs Ski.Simulation Ski.Quote Ski.Fuel Ski.Weak
       - name: numeral words, proved
         run: make words-lean-check
+      - name: Church numerals, proved
+        run: make church-lean-check
       - name: templates, proved
         run: make CC=$CC templates-lean-check
       - name: Y in one step, proved
