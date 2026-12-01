@@ -200,6 +200,10 @@ static inline bool av_is_church(const av_arena *a, uint32_t i) {
 }
 static inline bool av_church(const av_arena *a, uint32_t i, uint32_t *n) {
     i = av_res(a, i);
+    /* a template's or another jet's node over a numeral: its term */
+    for (unsigned d = 0; d < 8 && a->nodes[i].l >> AV_TAG_SHIFT == AV_JET &&
+                         !(a->nodes[i].l & AV_JET_WORD); d++)
+        i = av_res(a, a->nodes[i].r);
     if (i == AV_NODE_I) { *n = 1; return true; }
     if (av_is_church(a, i)) { *n = a->nodes[i].l & AV_WORD_MAX; return true; }
     if (a->nodes[i].l >> AV_TAG_SHIFT == AV_APP && av_res(a, a->nodes[i].l & AV_PAYLOAD) == AV_NODE_K &&
@@ -1265,6 +1269,14 @@ static inline unsigned av_cop_operands(unsigned op) {
 const char *av_church_pinned(unsigned op);
 bool     av_church_on(av_arena *a, const char **err);
 uint32_t av_church_bind(av_arena *a, uint32_t t, long *words, long *ops);
+/*  With templates: call av_church_on before av_templates_load or
+ *  av_templates_discover, so a template whose term is an operation's shares
+ *  its jet entry, and after av_templates_bind, av_church_hold on the bound
+ *  term in place of av_church_bind: it keeps the operations' jet nodes where
+ *  their terms stand, and turns the closed numerals of t and of the
+ *  templates' constants into Church words.  An operation that declines then
+ *  instantiates its template. */
+bool     av_church_hold(av_arena *a, uint32_t t, long *words, long *ops);
 
 /*  ------------------------------------------------------------ jet stats
  *

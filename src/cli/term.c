@@ -605,11 +605,6 @@ static int run_one(const args *g, const char *src, size_t len, char sep) {
         av_arena_free(a);
         return 1;
     }
-    if (g->church && g->templates) {
-        fprintf(stderr, "avon: --church does not yet combine with --templates or --discover\n");
-        av_arena_free(a);
-        return 1;
-    }
     if (g->fix && !g->templates) {
         fprintf(stderr, "avon: %s needs --templates=DIR or --discover: Y is registered with them\n",
                 g->o.fix_shared ? "--memory" : "--fix");
@@ -647,6 +642,17 @@ static int run_one(const args *g, const char *src, size_t len, char sep) {
         av_root_pop(a);
         if (hdid2 == AV_NONE) t = AV_NONE;
     }
+    if (t != AV_NONE && g->church) {
+        /* before the templates: one whose term is an operation's shares its entry */
+        const char *cerr = NULL;
+        av_root_push(a, &t);
+        bool on = av_church_on(a, &cerr);
+        av_root_pop(a);
+        if (!on) {
+            fprintf(stderr, "avon: --church: %s\n", cerr);
+            t = AV_NONE;
+        }
+    }
     if (t != AV_NONE && g->templates) {
         if (!use_templates(a, g->templates, &t, tc, g->data, wc, g->fix)) t = AV_NONE;
     } else if (t != AV_NONE && (g->njets || g->ctors || g->p2 || g->nock_dec || g->hoon_dec)) {
@@ -663,12 +669,11 @@ static int run_one(const args *g, const char *src, size_t len, char sep) {
     }
     long cwords = 0, cops = 0;
     if (t != AV_NONE && g->church) {
-        const char *cerr = NULL;
-        if (!av_church_on(a, &cerr)) {
-            fprintf(stderr, "avon: --church: %s\n", cerr);
-            t = AV_NONE;
-        } else if ((t = av_church_bind(a, t, &cwords, &cops)) == AV_NONE) {
+        /* with templates the term is matched and bound already */
+        if (g->templates ? !av_church_hold(a, t, &cwords, &cops)
+                         : (t = av_church_bind(a, t, &cwords, &cops)) == AV_NONE) {
             fprintf(stderr, "avon: out of memory\n");
+            t = AV_NONE;
         }
     }
     if (t == AV_NONE) {

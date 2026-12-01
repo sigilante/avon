@@ -230,7 +230,8 @@ static bool admit(av_arena *a, unsigned op) {
 bool av_church_on(av_arena *a, const char **err) {
     if (a->church_suc) return true;
     if (a->ntmpls) {
-        *err = "Church words do not yet combine with templates";
+        /* the operations' entries must exist before a template claims one */
+        *err = "Church words must be on before templates are loaded";
         return false;
     }
     if (!jet_marks(a)) { *err = "out of memory"; return false; }
@@ -265,17 +266,25 @@ bool av_church_on(av_arena *a, const char **err) {
     return true;
 }
 
+bool av_church_hold(av_arena *a, uint32_t t, long *words, long *ops) {
+    if (words) *words = 0;
+    if (ops) *ops = 0;
+    if (!a->church_suc) return true;
+    for (uint32_t id = 0; id < a->njets; id++)
+        if (a->jets[id].church_op && av_pin_bind(a, t, id) < 0) return false;
+    long made = 0;
+    if (!scan(a, t, &made)) return false;
+    for (uint32_t g = 0; g < a->nglobals; g++)          /* the templates' constants */
+        if (!scan(a, a->tmpl_globals[g], &made)) return false;
+    if (words) *words = made;
+    if (ops && (*ops = sites(a, t)) < 0) return false;
+    return true;
+}
+
 uint32_t av_church_bind(av_arena *a, uint32_t t, long *words, long *ops) {
     if (words) *words = 0;
     if (ops) *ops = 0;
     if (!a->church_suc) return t;
     t = av_jets_match(a, t);
-    if (t == AV_NONE) return AV_NONE;
-    for (uint32_t id = 0; id < a->njets; id++)
-        if (a->jets[id].church_op && av_pin_bind(a, t, id) < 0) return AV_NONE;
-    long made = 0;
-    if (!scan(a, t, &made)) return AV_NONE;
-    if (words) *words = made;
-    if (ops && (*ops = sites(a, t)) < 0) return AV_NONE;
-    return t;
+    return t != AV_NONE && av_church_hold(a, t, words, ops) ? t : AV_NONE;
 }

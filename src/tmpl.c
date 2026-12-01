@@ -1029,7 +1029,6 @@ fail:
 
 bool av_templates_bind(av_arena *a, av_tmplset *ts, uint32_t t) {
     if (a->collections != ts->collections) return false;   /* the table moved */
-    if (a->church_suc) return false;        /* Church words do not yet combine */
     nmap seen = { 0 };
     size_t cap = 256, top = 0;
     uint32_t *todo = malloc(cap * sizeof *todo);

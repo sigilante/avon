@@ -15,6 +15,9 @@
  *  - Copy mode runs a Church word's term, counts unchanged.
  *  - Where C n f is shared, the unfold leaves it as the term's run would,
  *    so weak head normal forms are share mode's on the plain term.
+ *  - With templates (--discover): every operation agrees with copy mode
+ *    and fires on numerals a template wraps; deferring instances' roots
+ *    changes no count or state at any fuel to 400.
  *  - Collections keep Church words; fuel stops a run.
  *  - A Church word alone is a normal form, and making one never writes a
  *    word, so a numeral shared with an operation stays held.
@@ -348,6 +351,102 @@ TEST(a_shared_partial_numeral_is_left_as_the_term_leaves_it) {
     }
 }
 
+/*  src with templates discovered, Church words on or off, instances'
+ *  roots deferred or not. */
+static outcome run_t(const char *src, bool church, bool no_defer, bool whnf, uint64_t fuel) {
+    outcome out = { .status = AV_SIZE };
+    av_arena *a = av_arena_new(1u << 14);
+    av_parse_error pe;
+    const char *err = NULL;
+    uint32_t t = a ? av_parse(a, src, strlen(src), &pe) : AV_NONE;
+    if (t != AV_NONE && church && !av_church_on(a, &err)) t = AV_NONE;
+    av_tmplset *ts = t == AV_NONE ? NULL : av_templates_discover(a, t, 2, &err);
+    if (ts) {
+        t = av_jets_match(a, t);
+        if (t != AV_NONE && !av_templates_bind(a, ts, t)) t = AV_NONE;
+        av_templates_free(ts);
+    } else {
+        t = AV_NONE;
+    }
+    if (t != AV_NONE && church && !av_church_hold(a, t, NULL, NULL)) t = AV_NONE;
+    if (t == AV_NONE) { av_arena_free(a); return out; }
+    av_opts o = av_opts_default();
+    o.strategy = AV_SHARE;
+    o.templates = true;
+    o.church = church;
+    o.no_defer = no_defer;
+    o.whnf_only = whnf;
+    o.max_steps = fuel;
+    av_root_push(a, &t);
+    av_result r = av_reduce(a, t, &o);
+    av_root_pop(a);
+    out.status = r.status;
+    out.steps = r.steps;
+    out.unfolds = r.church_unfolds;
+    out.ops = r.church_ops;
+    out.declines = r.church_declines;
+    av_buf b = { 0 };
+    if (r.term != AV_NONE && av_print(a, r.term, 10000000, &b) && b.len < sizeof out.out)
+        memcpy(out.out, b.s, b.len + 1);
+    av_buf_free(&b);
+    av_arena_free(a);
+    return out;
+}
+
+TEST(every_operation_agrees_with_copy_mode_under_templates) {
+    for (unsigned op = 1; op < AV_COP_COUNT; op++) {
+        unsigned mmax = op == AV_COP_PRED ? 0 : 4, nmax = op == AV_COP_EXP ? 3 : 5;
+        for (unsigned m = 0; m <= mmax; m++) {
+            for (unsigned n = 0; n <= nmax; n++) {
+                char *cm = numeral(m), *cn = numeral(n), src[8192];
+                if (op == AV_COP_PRED)
+                    snprintf(src, sizeof src, "(%s) %s f x", av_church_pinned(op), cn);
+                else
+                    snprintf(src, sizeof src, "(%s) %s %s f x", av_church_pinned(op), cm, cn);
+                outcome j = run_t(src, true, false, false, UINT64_MAX);
+                outcome p = run(src, false, false, UINT64_MAX, 1u << 14);
+                CHECK_EQ(j.status, AV_NORMAL);
+                CHECK(strcmp(j.out, p.out) == 0);
+                CHECK_EQ(j.ops, 1);
+                free(cm);
+                free(cn);
+            }
+        }
+    }
+}
+
+TEST(deferred_roots_change_nothing_with_church_words) {
+    /* computed numerals and literal ones, through templates: FACT 4 by Y,
+     * ADD 7 9, PRED of a sum */
+    char *c4 = numeral(4), *c7 = numeral(7), *c9 = numeral(9), src[3][16384];
+    const char *add = av_church_pinned(AV_COP_ADD), *mul = av_church_pinned(AV_COP_MUL),
+               *pred = av_church_pinned(AV_COP_PRED);
+    /* Y (\r n. ISZERO n 1 (MUL n (r (PRED n)))), ISZERO n = n (K (K I)) K */
+    snprintf(src[0], sizeof src[0],
+             "S (K (S I I)) (S (S (K S) K) (K (S I I))) (S (K (S (S (S (S I (K (K (K I)))) (K K)) (K I))))"
+             " (S (K (S (S (K (%s)) I))) (S (S (K S) K) (K (%s))))) %s f x", mul, pred, c4);
+    snprintf(src[1], sizeof src[1], "(%s) %s %s f x", add, c7, c9);
+    snprintf(src[2], sizeof src[2], "(%s) ((%s) %s %s) f x", pred, add, c7, c9);
+    for (int i = 0; i < 3; i++) {
+        outcome full = run_t(src[i], true, false, false, UINT64_MAX);
+        outcome plain = run(src[i], false, false, UINT64_MAX, 1u << 14);
+        CHECK_EQ(full.status, AV_NORMAL);
+        CHECK(strcmp(full.out, plain.out) == 0);
+        for (uint64_t fuel = 0; fuel <= 400; fuel++) {
+            for (int whnf = 0; whnf < 2; whnf++) {
+                outcome d = run_t(src[i], true, false, whnf, fuel);
+                outcome n = run_t(src[i], true, true, whnf, fuel);
+                CHECK_EQ(d.status, n.status);
+                CHECK_EQ(d.steps, n.steps);
+                CHECK(strcmp(d.out, n.out) == 0);
+            }
+        }
+    }
+    free(c4);
+    free(c7);
+    free(c9);
+}
+
 TEST_MAIN(
     TEST_CASE(a_church_word_prints_hashes_and_jams_as_its_numeral),
     TEST_CASE(a_church_word_unfolds_in_one_step),
@@ -359,4 +458,6 @@ TEST_MAIN(
     TEST_CASE(a_church_word_alone_is_a_normal_form_and_stays_held),
     TEST_CASE(a_fire_that_would_crowd_the_node_cap_declines),
     TEST_CASE(a_shared_partial_numeral_is_left_as_the_term_leaves_it),
+    TEST_CASE(every_operation_agrees_with_copy_mode_under_templates),
+    TEST_CASE(deferred_roots_change_nothing_with_church_words),
 )
