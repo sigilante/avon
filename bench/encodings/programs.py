@@ -17,7 +17,18 @@ OUTDIR/expect.tsv records, computed here in Python.
 
 Each pair destructures in its encoding's own way: a Church program takes a
 numeral's predecessor and a list's tail through pairs, as Church encoding
-must, and a Scott program by a case.
+must, and a Scott program by a case.  Each takes a predecessor once and
+shares it (FIB1, ACK1 bind it, as a Scott case binds its field).  Each
+uses its operations in their cheap order: skijack's natAdd and natMul
+recurse on their second argument, so the small operand goes there
+(`natMul (fact m) n`, `natAdd (suml t) h`); Church's ADD iterates its first
+argument and MUL composes, so SUML's `ADD h acc` iterates the element.
+
+What still differs, by encoding: Church recursion is aviary's Y, Scott's is
+skijack's own; the readback is the Church numeral applied to f and x, about
+one step a unit, against Scott's toF, a recursion of about eight; and
+Church's UPTOF takes a predecessor through pairs at every element, so its
+list costs more to build than Scott's.
 """
 
 from __future__ import annotations
@@ -49,8 +60,10 @@ PSTEP f g h -> h (g f)
 PRED n f x -> n (PSTEP f) (K x) I
 SUB m n -> n PRED m
 FACTF r n -> ISZERO n C1 (MUL n (r (PRED n)))
-FIBF r n -> ISZERO n C0 (ISZERO (PRED n) C1 (ADD (r (PRED n)) (r (PRED (PRED n)))))
-ACKF r m n -> ISZERO m (SUCC n) (ISZERO n (r (PRED m) C1) (r (PRED m) (r m (PRED n))))
+FIBF r n -> ISZERO n C0 (FIB1 r (PRED n))
+FIB1 r p -> ISZERO p C1 (ADD (r p) (r (PRED p)))
+ACKF r m n -> ISZERO m (SUCC n) (ACK1 r m (PRED m) n)
+ACK1 r m p n -> ISZERO n (r p C1) (r p (r m (PRED n)))
 LNIL c n -> n
 LCONS h t c n -> c h (t c n)
 UPTOF r k acc -> ISZERO k acc (r (PRED k) (LCONS k acc))
@@ -66,11 +79,11 @@ SCOTT_PRELUDE = """
 nat  === Zero | Suc nat
 list === Nil | Cons nat list
 toF n f x = n |> { Zero x ; Suc m f (toF m f x) }
-fact n = n |> { Zero Suc Zero ; Suc m natMul n (fact m) }
+fact n = n |> { Zero Suc Zero ; Suc m natMul (fact m) n }
 fib n = n |> { Zero Zero ; Suc m m |> { Zero Suc Zero ; Suc k natAdd (fib m) (fib k) } }
 ack m n = m |> { Zero Suc n ; Suc p n |> { Zero ack p (Suc Zero) ; Suc q ack p (ack m q) } }
 upto k acc = k |> { Zero acc ; Suc j upto j (Cons k acc) }
-suml l = l |> { Nil Zero ; Cons h t natAdd h (suml t) }
+suml l = l |> { Nil Zero ; Cons h t natAdd (suml t) h }
 headl l = l |> { Nil Zero ; Cons h t h }
 taill l = l |> { Nil Nil ; Cons h t t }
 nthl k l = k |> { Zero headl l ; Suc j nthl j (taill l) }

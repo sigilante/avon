@@ -1105,52 +1105,76 @@ step counts can, with `reduce` and `--interp`.
 ## Church and Scott
 
 **The same eight algorithms, Church-encoded and Scott-encoded, on Avon
-(2026-12-01, `bench/encodings/`).** Church programs are aviary rules
-compiled by aviary's bracket abstraction, the spelling `--church` matches
-(`DESIGN.md` §6.16); Scott programs are SKIjack, compiled by skijack. Both
-at Avon's pins. Each destructures in its encoding's own way: a Church
-predecessor or tail goes through pairs, a Scott one is a case. Every run is
-share mode, read back as `f` applied to `x`; time is user CPU, best of
-three, and a run is capped at `--max-nodes=200000000` and killed above
-3.5 GB. `programs.py` writes the terms, `run.py` runs them, and
-`results.tsv` holds all 72 runs.
+(2026-12-01, `bench/encodings/`).**
+- *Programs.* Church programs are aviary rules compiled by aviary's
+  bracket abstraction, the spelling `--church` matches (`DESIGN.md`
+  §6.16). Scott programs are SKIjack, compiled by skijack. Both are built
+  at Avon's pins.
+- *Destructuring.* Each side takes values apart in its own encoding's
+  way: a Church predecessor or tail goes through pairs, a Scott one is a
+  case. Each binds a predecessor once and shares it.
+- *Operations.* Each uses its operations in their cheap order. skijack's
+  `natAdd` and `natMul` recurse on their second argument, so the small
+  operand goes there. Church ADD iterates its first, and MUL composes.
+- *Runs.* Every run is share mode, read back as `f` applied to `x`, and
+  capped at `--max-nodes=200000000`, with a kill above 3.5 GB. Time is
+  user CPU, best of three.
+- *Files.* `programs.py` writes the terms, `run.py` runs them, and
+  `results.tsv` holds all 72 runs. All 72 read back the expected answer,
+  and none was killed.
 
 | program | answer | Church, best | Scott, best | faster |
 |---|---:|---:|---:|---|
-| ADD 5000 5000 | 10,000 | <0.01 s | 0.01 s | tie |
-| MUL 300 300 | 90,000 | <0.01 s (`--church`) | 0.01 s (templates, `--data`) | tie |
+| ADD 5000 5000 | 10,000 | <0.01 s | 0.01 s (templates) | tie |
+| MUL 300 300 | 90,000 | <0.01 s | 0.01 s (templates, `--data`) | tie |
 | SUB 3000 1000 | 2,000 | <0.01 s (`--church`) | <0.01 s | tie |
-| FACT 8 | 40,320 | 0.11 s (`--discover`) | 5.06 s (templates, `--data`) | Church, 46× |
-| FIB 22 | 17,711 | 1.51 s (`--discover`) | 0.01 s (templates) | Scott, 151× |
-| ACK 3 5 | 253 | 2.51 s (`--discover`) | <0.01 s | Scott, over 250× |
-| sum of 1..1000 | 500,500 | 11.17 s (`--discover`) | 17.39 s (templates, `--data`) | Church, 1.6× |
-| item 300 of 1..600 | 301 | 0.81 s (`--discover`) | <0.01 s | Scott, over 80× |
+| FACT 8 | 40,320 | 0.11 s (`--discover`) | 0.01 s (templates, `--data`) | Scott, about 11× |
+| FIB 22 | 17,711 | 1.51 s (`--discover`) | 0.01 s (templates) | Scott, about 150× |
+| ACK 3 5 | 253 | 10.06 s (`--discover`) | <0.01 s | Scott, at least 1,000× |
+| sum of 1..1000 | 500,500 | 11.26 s (`--discover`) | 0.11 s (templates, `--data`) | Scott, about 100× |
+| item 300 of 1..600 | 301 | 0.82 s (`--discover`) | <0.01 s | Scott, at least 80× |
 
-- **Church wins where numerals compose.** MUL is composition, so FACT 8
-  never builds a unary product until the answer is read; Scott's `natMul`
-  adds repeatedly, numeral by numeral. The list sum folds, which a Church
-  list is.
-- **Scott wins wherever a value is taken apart.** FIB, ACK and taking
-  item 300 each take a predecessor or a tail per step, a case for Scott
-  and a pass over the value through pairs for Church: two to three orders
-  of magnitude.
-- **On literal arithmetic both are instant** once their data jets run:
-  `--church` for Church, templates with `--data` for Scott (MUL plain
-  Scott took 4.45 s).
+Scott's best times are at or below the timer's 10 ms resolution, so every
+ratio is a lower bound or near one.
+
+- **Literal arithmetic is a tie** once each side's data jets run:
+  `--church` for Church, templates with `--data` for Scott. Without them,
+  Scott's unary MUL took 4.43 s and Church's SUB, which takes a
+  predecessor through pairs per unit, 0.33 s.
+- **Scott wins everything that computes.** FIB, ACK and indexing take a
+  predecessor or a tail per step: a case for Scott, a pass over the value
+  through pairs for Church. The list sum is a fold, which a Church list is,
+  but building the list counts down with a Church predecessor at every
+  element, and that dominates. FACT is close: Church's MUL composes
+  cheaply, but its loop counts down by predecessor too.
+- **An earlier version of this table was wrong.** It wrote the Scott side
+  with `natAdd h (suml t)` and `natMul n (fact m)`, which put the large
+  value where skijack's operations recurse. That made Church look 46×
+  faster at FACT and 1.6× faster at the sum. Angel's review caught it;
+  swapped, plain Scott FACT fell from 2.38 billion steps to 6.7 million.
 - **`--church` adds little to computed programs.** Its operations fire on
-  numerals held, and a computed program's operands are calls. With
-  `--discover`, the numerals a template wraps are read as held, so ADD
-  and SUB fire there too (`--discover --church`: SUB 2,001 steps, against
-  17.5 million under `--discover` alone), but FACT, FIB, ACK and the lists
-  are unchanged.
-- **Steps do not compare across tiers.** Under `--discover` a literal
+  numerals held, and a computed program's operands are calls. On literals,
+  `--church` alone does the work: SUB in 2,001 steps, against 25 million
+  plain. `--discover --church` reaches the same count but pays for
+  discovery, 0.37 s against under 0.01 s.
+- **Steps do not compare across tiers.** Under `--discover`, a literal
   numeral is a template of its own that builds its answer in one step:
   ADD takes 3 steps, after 1.0 s of discovery.
-- **Killed:** Scott under `--discover`, with and without `--data`, on
-  FACT 8 and the list sum, passed the 3.5 GB guard; an earlier run without
-  the guard reached 6.4 and 10.3 GB. `--discover`'s own tables are not
-  bounded by `--max-nodes`.
-- Times under 10 ms are below the timer's resolution.
+- **Sharing ACK's predecessor slowed its Church run under `--discover`.**
+  Binding `PRED m` once (`ACK1`) changed the templates discovery finds.
+  The run took 10.06 s, where the version that took the predecessor twice
+  took 2.51 s. Plain share mode is unchanged at 12.8 s. Scott is three
+  orders of magnitude ahead either way.
+- **What still differs by encoding.**
+  - Church recursion is aviary's Y; Scott's is skijack's own.
+  - The read-back costs about one step a unit for a Church numeral
+    applied to f and x, against about eight for Scott's `toF`: 90,001 and
+    720,013 steps for MUL's answer.
+  - Both are under the timer's resolution here.
+- **Memory.** Every run stayed under the guard in this run. With the
+  biased Scott programs, `--discover` on FACT and the sum passed 3.5 GB
+  and was killed. Since `--max-nodes` was set, `--discover`'s own tables
+  are the likely cause; that is inferred, not measured.
 
 ## Earlier measurements
 

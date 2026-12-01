@@ -13,9 +13,13 @@ A run passes when it is NORMAL and reads back the expected numeral.  For
 each it records the steps, the best user time of three runs, and the peak
 resident set of the last.  Memory is bounded twice: every run gets
 --max-nodes=MAX_NODES, and a run whose resident set passes GUARD_MB is
-killed and reported KILLED (the machine's rule: one job, under 4 GB).
-Writes OUTDIR/results.tsv and prints a table; exits nonzero on any
-failure.
+killed and reported KILLED (the machine's rule: one job, under 4 GB); the
+guard polls every 0.2 s, so a faster spike can pass it.  A run that does not
+end NORMAL runs once, not three times, and a killed run's peak is the guard.
+Each run has --fuel=FUEL and prints its normal form within --budget=10^9.
+/usr/bin/time -l is macOS's.  Writes OUTDIR/results.tsv and prints a table;
+exits nonzero when a run that finished gave a wrong answer or another
+status, not for runs the guard killed, which it counts apart.
 """
 
 from __future__ import annotations
@@ -105,7 +109,7 @@ def once(opts: list[str], path: pathlib.Path):
 
 def main() -> int:
     expect = dict(line.split("\t") for line in (OUT / "expect.tsv").read_text().split("\n") if line)
-    rows, bad = [], 0
+    rows, bad, killed = [], 0, 0
     for name, want in expect.items():
         for enc, tier, opts, path in tiers(name):
             best, last = None, None
@@ -116,14 +120,16 @@ def main() -> int:
                     break
             status, steps, got, _, rss = last
             ok = status == "NORMAL" and got == int(want)
-            bad += not ok
-            rows.append((name, enc, tier, status, steps, best, rss // 2**20, "ok" if ok else "FAIL"))
+            check = "ok" if ok else "killed" if status == "KILLED" else "FAIL"
+            bad += check == "FAIL"
+            killed += check == "killed"
+            rows.append((name, enc, tier, status, steps, best, rss // 2**20, check))
             print(f"{name:<5} {enc:<6} {tier:<15} {status:<7} {steps!s:>12} {best:7.3f}s "
-                  f"{rss // 2**20:>5} MB  {'ok' if ok else 'FAIL'}", flush=True)
+                  f"{rss // 2**20:>5} MB  {check}", flush=True)
     (OUT / "results.tsv").write_text(
         "program\tencoding\ttier\tstatus\tsteps\tuser_s\tpeak_mb\tcheck\n" +
         "".join("\t".join(str(c) for c in r) + "\n" for r in rows))
-    print(f"{len(rows)} runs, {bad} failed")
+    print(f"{len(rows)} runs, {bad} failed, {killed} killed by the memory guard")
     return 1 if bad else 0
 
 

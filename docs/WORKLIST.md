@@ -19,10 +19,13 @@ design lives. Last revised 2026-10-29.
   `src/church_pins.h`. Merged as avon #128.
 - **Church and Scott, side by side; Church words with templates** (2026-12-01, branch
   `encoding-bench`; `BENCHMARK.md`, "Church and Scott"; `DESIGN.md` §6.16, "With
-  templates"). Eight algorithms in both encodings (`bench/encodings/`): Church wins
-  FACT 8 by 46× and the list sum by 1.6×, Scott wins FIB, ACK and list indexing by two to
-  three orders of magnitude. `--church` now combines with `--templates` and `--discover`.
-  Open: `--discover`'s memory is not bounded by `--max-nodes`.
+  templates"). Eight algorithms in both encodings (`bench/encodings/`), each side using
+  its operations in their cheap order: literal arithmetic ties, and Scott wins every
+  program that computes, from about 11× (FACT 8) to at least 1,000× (ACK 3 5). `--church`
+  now combines with `--templates` and `--discover`. Reviewed by Dwarf (templates) and
+  Angel (the benchmark; it caught an argument-order bias in the first version).
+  Open: `--discover` on large Scott programs may use memory `--max-nodes` does not bound
+  (inferred from runs the 3.5 GB guard killed, not measured).
 
 - **SKIlark 0.10.0 pinned** (2026-11-07). `tests/pins.sh` moves SKIlark from `1025e36` to
   `dfd4789`, its 0.10.0 merge (SKIlark #33): skijack 0.2.6, CI on Avon `a4b2db4`, a
