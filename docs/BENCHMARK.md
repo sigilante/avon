@@ -1102,6 +1102,56 @@ step counts can, with `reduce` and `--interp`.
   hashing), which the design needs.
 - T0 costs microseconds in every mode.
 
+## Church and Scott
+
+**The same eight algorithms, Church-encoded and Scott-encoded, on Avon
+(2026-12-01, `bench/encodings/`).** Church programs are aviary rules
+compiled by aviary's bracket abstraction, the spelling `--church` matches
+(`DESIGN.md` §6.16); Scott programs are SKIjack, compiled by skijack. Both
+at Avon's pins. Each destructures in its encoding's own way: a Church
+predecessor or tail goes through pairs, a Scott one is a case. Every run is
+share mode, read back as `f` applied to `x`; time is user CPU, best of
+three, and a run is capped at `--max-nodes=200000000` and killed above
+3.5 GB. `programs.py` writes the terms, `run.py` runs them, and
+`results.tsv` holds all 72 runs.
+
+| program | answer | Church, best | Scott, best | faster |
+|---|---:|---:|---:|---|
+| ADD 5000 5000 | 10,000 | <0.01 s | 0.01 s | tie |
+| MUL 300 300 | 90,000 | <0.01 s (`--church`) | 0.01 s (templates, `--data`) | tie |
+| SUB 3000 1000 | 2,000 | <0.01 s (`--church`) | <0.01 s | tie |
+| FACT 8 | 40,320 | 0.11 s (`--discover`) | 5.06 s (templates, `--data`) | Church, 46× |
+| FIB 22 | 17,711 | 1.51 s (`--discover`) | 0.01 s (templates) | Scott, 151× |
+| ACK 3 5 | 253 | 2.51 s (`--discover`) | <0.01 s | Scott, over 250× |
+| sum of 1..1000 | 500,500 | 11.17 s (`--discover`) | 17.39 s (templates, `--data`) | Church, 1.6× |
+| item 300 of 1..600 | 301 | 0.81 s (`--discover`) | <0.01 s | Scott, over 80× |
+
+- **Church wins where numerals compose.** MUL is composition, so FACT 8
+  never builds a unary product until the answer is read; Scott's `natMul`
+  adds repeatedly, numeral by numeral. The list sum folds, which a Church
+  list is.
+- **Scott wins wherever a value is taken apart.** FIB, ACK and taking
+  item 300 each take a predecessor or a tail per step, a case for Scott
+  and a pass over the value through pairs for Church: two to three orders
+  of magnitude.
+- **On literal arithmetic both are instant** once their data jets run:
+  `--church` for Church, templates with `--data` for Scott (MUL plain
+  Scott took 4.45 s).
+- **`--church` adds little to computed programs.** Its operations fire on
+  numerals held, and a computed program's operands are calls. With
+  `--discover`, the numerals a template wraps are read as held, so ADD
+  and SUB fire there too (`--discover --church`: SUB 2,001 steps, against
+  17.5 million under `--discover` alone), but FACT, FIB, ACK and the lists
+  are unchanged.
+- **Steps do not compare across tiers.** Under `--discover` a literal
+  numeral is a template of its own that builds its answer in one step:
+  ADD takes 3 steps, after 1.0 s of discovery.
+- **Killed:** Scott under `--discover`, with and without `--data`, on
+  FACT 8 and the list sum, passed the 3.5 GB guard; an earlier run without
+  the guard reached 6.4 and 10.3 GB. `--discover`'s own tables are not
+  bounded by `--max-nodes`.
+- Times under 10 ms are below the timer's resolution.
+
 ## Earlier measurements
 
 Recorded in `docs/DESIGN.md` with their dates:
