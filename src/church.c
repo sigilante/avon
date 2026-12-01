@@ -81,9 +81,8 @@ static bool is_csuc(const av_arena *a, uint32_t x, nmap *memo) {
 /*  Every closed Church numeral below t, children first: CSUC applied to
  *  I, K I or a Church word becomes a Church word in place, so each parent
  *  keeps it.  Jet nodes are passed through to their terms. */
-static bool scan(av_arena *a, uint32_t t, long *made) {
+static bool scan(av_arena *a, uint32_t t, long *made, nmap *seen, nmap *memo) {
     typedef struct { uint32_t node; bool done; } item;
-    nmap seen = { 0 }, memo = { 0 };
     size_t cap = 256, top = 0;
     item *todo = malloc(cap * sizeof *todo);
     bool ok = todo != NULL;
@@ -97,8 +96,8 @@ static bool scan(av_arena *a, uint32_t t, long *made) {
         }
         if (av_tag(a, x) != AV_APP) continue;          /* leaves, words */
         if (!it.done) {
-            if (nmap_get(&seen, x, &v)) continue;
-            if (!(ok = nmap_put(&seen, x, 1))) break;
+            if (nmap_get(seen, x, &v)) continue;
+            if (!(ok = nmap_put(seen, x, 1))) break;
             if (top + 3 > cap) {
                 item *q = realloc(todo, (cap *= 2) * sizeof *q);
                 if (!(ok = q != NULL)) break;
@@ -110,7 +109,7 @@ static bool scan(av_arena *a, uint32_t t, long *made) {
             continue;
         }
         uint32_t pred = av_res(a, av_right(a, x)), n;
-        if (!av_church(a, pred, &n) || n >= AV_WORD_MAX || !is_csuc(a, av_left(a, x), &memo))
+        if (!av_church(a, pred, &n) || n >= AV_WORD_MAX || !is_csuc(a, av_left(a, x), memo))
             continue;
         uint32_t st = av_app(a, a->church_suc, pred);
         if (!(ok = st != AV_NONE)) break;
@@ -118,8 +117,6 @@ static bool scan(av_arena *a, uint32_t t, long *made) {
         (*made)++;
     }
     free(todo);
-    nmap_free(&seen);
-    nmap_free(&memo);
     return ok;
 }
 
@@ -230,7 +227,8 @@ static bool admit(av_arena *a, unsigned op) {
 bool av_church_on(av_arena *a, const char **err) {
     if (a->church_suc) return true;
     if (a->ntmpls) {
-        *err = "Church words do not yet combine with templates";
+        /* the operations' entries must exist before a template claims one */
+        *err = "Church words must be on before templates are loaded";
         return false;
     }
     if (!jet_marks(a)) { *err = "out of memory"; return false; }
@@ -265,17 +263,29 @@ bool av_church_on(av_arena *a, const char **err) {
     return true;
 }
 
+bool av_church_hold(av_arena *a, uint32_t t, long *words, long *ops) {
+    if (words) *words = 0;
+    if (ops) *ops = 0;
+    if (!a->church_suc) return true;
+    for (uint32_t id = 0; id < a->njets; id++)
+        if (a->jets[id].church_op && av_pin_bind(a, t, id) < 0) return false;
+    long made = 0;
+    nmap seen = { 0 }, memo = { 0 };    /* one walk: the constants share structure */
+    bool ok = scan(a, t, &made, &seen, &memo);
+    for (uint32_t g = 0; ok && g < a->nglobals; g++)    /* the templates' constants */
+        ok = scan(a, a->tmpl_globals[g], &made, &seen, &memo);
+    nmap_free(&seen);
+    nmap_free(&memo);
+    if (!ok) return false;
+    if (words) *words = made;
+    if (ops && (*ops = sites(a, t)) < 0) return false;
+    return true;
+}
+
 uint32_t av_church_bind(av_arena *a, uint32_t t, long *words, long *ops) {
     if (words) *words = 0;
     if (ops) *ops = 0;
     if (!a->church_suc) return t;
     t = av_jets_match(a, t);
-    if (t == AV_NONE) return AV_NONE;
-    for (uint32_t id = 0; id < a->njets; id++)
-        if (a->jets[id].church_op && av_pin_bind(a, t, id) < 0) return AV_NONE;
-    long made = 0;
-    if (!scan(a, t, &made)) return AV_NONE;
-    if (words) *words = made;
-    if (ops && (*ops = sites(a, t)) < 0) return AV_NONE;
-    return t;
+    return t != AV_NONE && av_church_hold(a, t, words, ops) ? t : AV_NONE;
 }

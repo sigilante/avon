@@ -16,8 +16,18 @@ design lives. Last revised 2026-10-29.
   change. `tests/test_church.c` checks normal forms against copy mode on operands to 6.
   Reviewed by Dwarf and Angel (2026-12-01); their findings are fixed. Proved in
   `lean/Church.lean` (`make church-lean-check`; `LEAN-JETS.md` §8a), which prints
-  `src/church_pins.h`. Open: Church words with templates; the paired Church/Scott
-  encoding benchmark.
+  `src/church_pins.h`. Merged as avon #128.
+- **Church and Scott, side by side; Church words with templates** (2026-12-01, branch
+  `encoding-bench`; `BENCHMARK.md`, "Church and Scott"; `DESIGN.md` §6.16, "With
+  templates"). Eight algorithms in both encodings (`bench/encodings/`), each side using
+  its operations in their cheap order: literal arithmetic ties; Scott wins by two orders
+  of magnitude or more where the algorithm takes a predecessor or tail at every step
+  (FIB, ACK, indexing); written as numeral iteration, Church ties FACT and wins the list
+  sum by 2.4×. `--church` now combines with `--templates` and `--discover`. Reviewed by
+  Dwarf (templates), Angel (an argument-order bias in the first version) and the
+  Witchhunter (Church loops written in Scott's shape; the iter pairs answer it).
+  Open: `--discover` on large Scott programs may use memory `--max-nodes` does not bound
+  (inferred from runs the 3.5 GB guard killed, not measured).
 
 - **SKIlark 0.10.0 pinned** (2026-11-07). `tests/pins.sh` moves SKIlark from `1025e36` to
   `dfd4789`, its 0.10.0 merge (SKIlark #33): skijack 0.2.6, CI on Avon `a4b2db4`, a

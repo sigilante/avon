@@ -2185,10 +2185,31 @@ node as it is rather than read its value as a jet id; a Scott word inside
 a jet's term was misread before. On family C's rows without `--church`,
 share, share to weak head normal form and copy mode give the same output
 as before (825 comparisons). `--jets` counts the five Church pins among its
-registered jets when `--church` is on. Church words do not yet combine with
-templates: `av_church_on` refuses an arena with templates loaded,
-`av_templates_bind` one with Church words on, and avon refuses `--church`
-with `--templates` or `--discover`.
+registered jets when `--church` is on.
+
+**With templates** (2026-12-01). `--church` combines with `--templates` and
+`--discover`.
+- *Order.* `av_church_on` runs before the templates load, and refuses an
+  arena that has them already. A template whose term is an operation's,
+  B's or ADD's say, then shares the operation's jet entry.
+- *Declines instantiate.* An operation that declines instantiates its
+  template where it has one, as a Scott numeral operation does, instead
+  of running its raw term.
+- *Binding.* After `av_templates_bind`, `av_church_hold` takes
+  `av_church_bind`'s place on the bound term: it keeps the operations' jet
+  nodes where their terms stand and turns the closed numerals of the term
+  and of the templates' constants into Church words, without matching
+  again.
+- *Numerals a template wraps.* `--discover` makes each closed numeral
+  `\f x. f^n x` a template of its own, so a numeral is often a template's
+  jet node over a Church word. `av_church` reads a numeral through such a
+  node, so the operations fire on it; applied to f and x, the template
+  still instantiates.
+- *Deferral.* Instances' roots are deferred with templates. The unfold
+  writes the inner root only where it is a real node, and the fires go
+  through `sprepare` and `root_set` as the Scott numeral operations do.
+  `tests/test_church.c` checks every count and state with deferral on and
+  off at every fuel to 400, to normal form and to weak head normal form.
 
 **Results, 2026-12-01** (avon `church-jets`; combinator-benchmarks family
 C, its 54 SKI rows that halt, share mode with and without `--church`,

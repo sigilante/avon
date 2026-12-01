@@ -1102,6 +1102,100 @@ step counts can, with `reduce` and `--interp`.
   hashing), which the design needs.
 - T0 costs microseconds in every mode.
 
+## Church and Scott
+
+**The same eight algorithms, Church-encoded and Scott-encoded, on Avon
+(2026-12-01, `bench/encodings/`).**
+- *Programs.* Church programs are aviary rules compiled by aviary's
+  bracket abstraction, the spelling `--church` matches (`DESIGN.md`
+  §6.16). Scott programs are SKIjack, compiled by skijack. Both are built
+  at Avon's pins.
+- *Destructuring.* Each side takes values apart in its own encoding's
+  way: a Church predecessor or tail goes through pairs, a Scott one is a
+  case. Each binds a predecessor once and shares it.
+- *Operations.* Each uses its operations in their cheap order. skijack's
+  `natAdd` and `natMul` recurse on their second argument, so the small
+  operand goes there. Church ADD iterates its first, and MUL composes.
+- *Runs.* Every run is share mode, read back as `f` applied to `x`, and
+  capped at `--max-nodes=200000000`, with a kill above 3.5 GB. Time is
+  user CPU, best of three.
+- *Two ways of writing a loop.* FACT and the lists come twice. The
+  recursive pairs count down with a predecessor at every step, which costs
+  Church a pass through pairs each time. The iter pairs iterate a numeral,
+  stepping a pair `(k, acc)` n times and counting up, as Church programs
+  are usually written. The Scott side runs the same iteration.
+- *Files.* `programs.py` writes the terms, `run.py` runs them, and
+  `results.tsv` holds all 99 runs. All read back the expected answer, and
+  none was killed. The 27 iter runs were checked against the exact printed
+  numeral; the first 72 were checked with the earlier, token-only check.
+
+| program | answer | Church, best | Scott, best | faster |
+|---|---:|---:|---:|---|
+| ADD 5000 5000 | 10,000 | <0.01 s | 0.01 s (templates) | tie |
+| MUL 300 300 | 90,000 | <0.01 s | 0.01 s (templates, `--data`) | tie |
+| SUB 3000 1000 | 2,000 | <0.01 s (`--church`) | <0.01 s | tie |
+| FACT 8, recursive | 40,320 | 0.11 s (`--discover`) | 0.01 s (templates, `--data`) | Scott, about 11× |
+| FIB 22 | 17,711 | 1.51 s (`--discover`) | 0.01 s (templates) | Scott, about 150× |
+| ACK 3 5 | 253 | 10.06 s (`--discover`)¹ | <0.01 s | Scott, at least 250×¹ |
+| sum of 1..1000, recursive | 500,500 | 11.26 s (`--discover`) | 0.11 s (templates, `--data`) | Scott, about 100× |
+| item 300 of 1..600, recursive | 301 | 0.82 s (`--discover`) | <0.01 s | Scott, at least 80× |
+| FACT 8, iter | 40,320 | <0.01 s, 178,985 steps (`--discover`) | 0.01 s, 775,670 steps (templates, `--data`) | tie |
+| sum of 1..1000, iter | 500,500 | 0.05 s (plain) | 0.12 s (templates, `--data`) | Church, about 2.4× |
+| item 300 of 600..1, iter | 300 | 0.02 s (`--discover`) | <0.01 s | Scott, at least 2× |
+
+¹ ACK binds its predecessor once (`ACK1`). The version that took it twice
+ran in 2.51 s under `--discover` (commit `ccff1ac`'s results), so the bound
+is at least 250×, not the 1,000× the shared version alone gives.
+
+Scott's best times are at or below the timer's 10 ms resolution, so every
+ratio is a lower bound or near one.
+
+- **Literal arithmetic is a tie** once each side's data jets run:
+  `--church` for Church, templates with `--data` for Scott. Without them,
+  Scott's unary MUL took 4.43 s and Church's SUB, which takes a
+  predecessor through pairs per unit, 0.33 s.
+- **Scott wins where the algorithm takes a predecessor or a tail at every
+  step.** For Scott that is a case; for Church it is a pass over the value
+  through pairs. FIB and ACK need a predecessor per call, and indexing a
+  tail per element: Scott leads by two orders of magnitude or more.
+- **Written as numeral iteration, Church ties or wins.** Iterating FACT's
+  loop, Church takes 179,000 steps to Scott's 776,000, both under 10 ms.
+  Building the list by iteration and folding it, Church is about 2.4×
+  faster. Indexing still takes a Church tail per element, so Scott still
+  leads there, but by 2× or more rather than 80×.
+- **So the recursive rows say more about the programs than the encodings.**
+  The recursive FACT and the recursive list builder count down with a
+  Church predecessor at every step, which is how they lose by 11× and
+  100×. The Witchhunter's review caught this; the iter pairs answer it.
+- **An earlier version of this table was wrong.** It wrote the Scott side
+  with `natAdd h (suml t)` and `natMul n (fact m)`, which put the large
+  value where skijack's operations recurse. That made Church look 46×
+  faster at FACT and 1.6× faster at the sum. Angel's review caught it;
+  swapped, plain Scott FACT fell from 2.38 billion steps to 6.7 million.
+- **`--church` adds little to computed programs.** Its operations fire on
+  numerals held, and a computed program's operands are calls. On literals,
+  `--church` alone does the work: SUB in 2,001 steps, against 25 million
+  plain. `--discover --church` reaches the same count but pays for
+  discovery, 0.37 s against under 0.01 s.
+- **Steps do not compare across tiers.** Under `--discover`, a literal
+  numeral is a template of its own that builds its answer in one step:
+  ADD takes 3 steps, after 1.0 s of discovery.
+- **Sharing ACK's predecessor slowed its Church run under `--discover`.**
+  Binding `PRED m` once (`ACK1`) changed the templates discovery finds.
+  The run took 10.06 s, where the version that took the predecessor twice
+  took 2.51 s. Plain share mode is unchanged at 12.8 s. Scott is three
+  orders of magnitude ahead either way.
+- **What still differs by encoding.**
+  - Church recursion is aviary's Y; Scott's is skijack's own.
+  - The read-back costs about one step a unit for a Church numeral
+    applied to f and x, against about eight for Scott's `toF`: 90,001 and
+    720,013 steps for MUL's answer.
+  - Both are under the timer's resolution here.
+- **Memory.** Every run stayed under the guard in this run. With the
+  biased Scott programs, `--discover` on FACT and the sum passed 3.5 GB
+  and was killed. Since `--max-nodes` was set, `--discover`'s own tables
+  are the likely cause; that is inferred, not measured.
+
 ## Earlier measurements
 
 Recorded in `docs/DESIGN.md` with their dates:

@@ -121,7 +121,7 @@
  *  mode: the pinned jets FILE lists, `KIND TERM-FILE` a line, by default
  *  the checkout's jets/pins.conf: Poseidon2, the Λ word dec and Hoon's
  *  ++dec arm; --p2 and --nock-dec turn on one each), --church (share
- *  mode, not with --templates: Church numerals held as Church words, each
+ *  mode: Church numerals held as Church words, each
  *  unfolding in one step, and aviary's ADD, MUL, EXP, PRED and SUB run on
  *  them natively; DESIGN.md §6.16).  reduce and batch take
  *  --trace-frame[=summary] (copy mode's head run observed for the hider
@@ -154,7 +154,7 @@ int usage(void) {
         "        --jets=DICT... --ctors[=N] --jet-floor=N --jet-check=N --no-jets\n"
         "        --interp=FILE --profile=NAMES --templates=DIR --discover --data --fix --memory --no-defer\n"
         "        --pins[=FILE] --p2=FILE --nock-dec=FILE\n"
-        "        --church, share mode, not with --templates or --discover)\n"
+        "        --church, share mode)\n"
         "       avon census [--select=N] [--top=N] [--min-atoms=N] [--all]\n"
         "                   [--names=FILE]... [--emit=DICT] MANIFEST...\n"
         "       avon jetstat [--jets=DICT]... [--ctors[=N]] [--names=FILE]... [--share]\n"

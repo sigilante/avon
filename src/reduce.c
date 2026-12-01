@@ -1347,7 +1347,9 @@ static inline __attribute__((always_inline)) av_status whnf_share_d(R *r, const 
                     if (cf > 0) continue;
                     r->church_declines++;
                 }
-                if (!(av_left(a, cur) & AV_JET_SHARED)) {
+                if (a->jets[id].tmpl && o->templates) {
+                    /* a template's own jet: declined, it instantiates */
+                } else if (!(av_left(a, cur) & AV_JET_SHARED)) {
                     cur = av_right(a, cur);
                     continue;
                 }
