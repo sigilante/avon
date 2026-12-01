@@ -2166,10 +2166,13 @@ argument, as with the bit-string operations (§6.10). Fuel counts steps:
 one fire stands for the work of its term, about five contractions per
 unit of the answer, as one numeral operation does for skijack's (§6.10).
 
-**Neither the pin nor the check on small operands is a proof.** A Lean
-proof that each term computes its operation on every pair of Church
-numerals, as `lean/Words.lean` gives the Scott operations, is a follow-up.
-The reducer's glue stays trusted. Church words do not yet combine with
+**The operations are proved.** `lean/Church.lean` proves each term
+computes its operation on every pair of Church numerals, a held numeral a
+numeral, the unfold five head contractions, and a model of `church_fire`'s
+arithmetic sound, and prints the pins as `src/church_pins.h`
+(`make church-lean-check`; `LEAN-JETS.md` §8a). The admission run on small
+operands stays as a check. The reducer's glue stays trusted, as for the
+Scott words. Church words do not yet combine with
 templates: `av_church_on` refuses an arena with templates loaded,
 `av_templates_bind` one with Church words on, and avon refuses `--church`
 with `--templates` or `--discover`.

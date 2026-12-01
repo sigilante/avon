@@ -22,7 +22,7 @@
  *  or T meets two numerals held; B m n f x is m (n f) x, f applied m n
  *  times, and T m n f x is n m f x, m^n times, whatever the program
  *  meant.  av_church_on runs each term on small numerals before the native
- *  code may stand in for it.
+ *  code may stand in for it; lean/Church.lean proves it for every input.
  */
 
 #include <stdlib.h>
@@ -30,24 +30,19 @@
 
 #include "avon.h"
 #include "jets.h"
+#include "church_pins.h"
 
 /*  CSUC, and aviary's bracket abstractions of the operations as
  *  combinator-benchmarks family C writes them (bench/families/c_church.py):
  *      ADD m n f x -> m f (n f x)        MUL m n f -> m (n f)
  *      EXP m n -> n m                    PRED n f x -> n (PSTEP f) (K x) I
- *      SUB m n -> n PRED m               PSTEP f g h -> h (g f)          */
-static const char CSUC_TEXT[] = "S (S (K S) K)";
+ *      SUB m n -> n PRED m               PSTEP f g h -> h (g f)
+ *  lean/Church.lean prints them as src/church_pins.h and proves each
+ *  operation computes its function on every input, a held numeral a
+ *  numeral, the unfold a reduct, and church_fire's arithmetic sound. */
+static const char CSUC_TEXT[] = AV_PIN_CSUC;
 static const char *const PINNED[AV_COP_COUNT] = {
-    NULL,
-    "S (K S) (S (K (S (K S))) (S (K K)))",
-    "S (K S) K",
-    "S (K (S I)) K",
-    "S (S (K S) (S (K (S (K S))) (S (S (K S) (S (K (S (K S))) (S (K (S (K K))) "
-        "(S (S (K S) K) (K (S (K (S (K (S I)))) (S (K (S (K K))) (S (K (S I)) K)))))))) "
-        "(K (K K))))) (K (K (K I)))",
-    "S (K (S (S I (K (S (S (K S) (S (K (S (K S))) (S (S (K S) (S (K (S (K S))) "
-        "(S (K (S (K K))) (S (S (K S) K) (K (S (K (S (K (S I)))) (S (K (S (K K))) "
-        "(S (K (S I)) K)))))))) (K (K K))))) (K (K (K I)))))))) K",
+    NULL, AV_PIN_CADD, AV_PIN_CMUL, AV_PIN_CEXP, AV_PIN_CPRED, AV_PIN_CSUB,
 };
 
 const char *av_church_pinned(unsigned op) {

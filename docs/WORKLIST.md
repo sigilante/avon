@@ -14,9 +14,10 @@ design lives. Last revised 2026-10-29.
   one and normal forms are the same bytes with `--church` and without; literal-operand
   rows fall to about the answer's size, and programs that compute their numerals barely
   change. `tests/test_church.c` checks normal forms against copy mode on operands to 6.
-  Reviewed by Dwarf and Angel (2026-12-01); their findings are fixed. Open: a Lean proof
-  of the five operations, as `lean/Words.lean` has for the Scott ones; Church words with
-  templates; the paired Church/Scott encoding benchmark.
+  Reviewed by Dwarf and Angel (2026-12-01); their findings are fixed. Proved in
+  `lean/Church.lean` (`make church-lean-check`; `LEAN-JETS.md` §8a), which prints
+  `src/church_pins.h`. Open: Church words with templates; the paired Church/Scott
+  encoding benchmark.
 
 - **SKIlark 0.10.0 pinned** (2026-11-07). `tests/pins.sh` moves SKIlark from `1025e36` to
   `dfd4789`, its 0.10.0 merge (SKIlark #33): skijack 0.2.6, CI on Avon `a4b2db4`, a
