@@ -2110,12 +2110,16 @@ word is no Scott word: `av_is_word` and `av_numeral` refuse one, and so
 does the case join of §6.10.
 
 **A Church word applied to f and x unfolds in one step.** `C n f x`
-becomes `f (p f x)` over the redex root, two nodes: the reduct its term
-`CSUC p f x` reaches in five contractions. Alone a Church word is a value
+becomes `f (p f x)` over the redex root: the reduct its term `CSUC p f x`
+reaches in five contractions. Those contractions also write the inner root
+`C n f`, which may be shared, as `S (K f) (p f)`, `p f` one node in both;
+the unfold writes it the same way, four nodes in all. Alone a Church word is a value
 and a normal form, as its term `S B p` is. Applied to f alone, the redex
 root `C n f` becomes `CSUC p f`, a fresh copy of the term, which runs to
 the term's weak head normal form `S (K f) (p f)`. So normal forms and
-weak head normal forms are the unjetted ones byte for byte, and the word
+weak head normal forms are share mode's on the unjetted term, byte for
+byte, shared or not (`tests/test_church.c`; 1,422 random weak head runs
+in which no operation fired, none differing), and the word
 node itself is never written: a numeral shared elsewhere stays held. The
 unfold needs no option, since Church words exist only where `--church`
 made them.
@@ -2151,12 +2155,14 @@ operation forces nothing its term would not: `MUL (K I) Ω f x` is `x`. A
 B or T with every operand but no numerals held counts as a decline, so
 ordinary uses of B and T swell that count.
 
-**A fire declines where the term would fare better.** The answer's chain
-is live until it has unfolded, beside what the unfolding writes, where
-the term builds both lazily. So an answer past `WORD_BUILD_MAX` nodes,
-2^20, or past a quarter of the node cap, declines, and so does one the
-arena cannot reserve. Under `--max-nodes=100000`, `MUL 300 300 f x`
-declines and finishes as the term does, where firing ended in SIZE.
+**A fire declines where the term would fare better, by a heuristic.**
+The answer's chain is live until it has unfolded, beside what the
+unfolding writes, where the term builds both lazily. So an answer past
+`WORD_BUILD_MAX` nodes, 2^20, or past a quarter of the node cap, declines,
+and so does one the arena cannot reserve. Under `--max-nodes=100000`,
+`MUL 300 300 f x` declines and finishes as the term does, where firing
+ended in SIZE. The rule does not weigh the live set, so near the cap a
+fire can still end in SIZE where the term would not.
 
 **What a fire preserves.** A fire's result is convertible with the redex,
 not a reduct of it: both reduce to f applied v times to x. Normal forms
@@ -2172,7 +2178,14 @@ numeral, the unfold five head contractions, and a model of `church_fire`'s
 arithmetic sound, and prints the pins as `src/church_pins.h`
 (`make church-lean-check`; `LEAN-JETS.md` §8a). The admission run on small
 operands stays as a check. The reducer's glue stays trusted, as for the
-Scott words. Church words do not yet combine with
+Scott words.
+
+**Beside `--church`.** Jet-term copies (`src/jets.c`) now keep any word
+node as it is rather than read its value as a jet id; a Scott word inside
+a jet's term was misread before. On family C's rows without `--church`,
+share, share to weak head normal form and copy mode give the same output
+as before (825 comparisons). `--jets` counts the five Church pins among its
+registered jets when `--church` is on. Church words do not yet combine with
 templates: `av_church_on` refuses an arena with templates loaded,
 `av_templates_bind` one with Church words on, and avon refuses `--church`
 with `--templates` or `--discover`.
@@ -2205,7 +2218,7 @@ numerals the operations rarely fire. Their operands are calls such as
 `MUL (SUCC k) acc`, or `I n` where bracket abstraction passed a variable,
 not numerals held, and a Church numeral cannot be forced to one. The
 unfold still saves four contractions in five where a literal numeral is
-applied. Wall times, one run each, are under 0.1 s on all but five rows;
+applied, which is most of FACT by Y's fall of a quarter. Wall times, one run each, are under 0.1 s on all but five rows;
 FACT 8 by Y took 0.41 s and 0.31 s, ACK 3 11 7.40 s and 6.67 s, and two
 earlier runs put ACK 3 11 at 7.05 s both ways, so that difference is noise.
 

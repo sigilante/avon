@@ -23,7 +23,7 @@ fail=0
 
 # Every theorem the file prints must rest on Lean's own axioms alone:
 # propext and Quot.sound, never sorryAx or Lean.ofReduceBool.
-THEOREMS="held_rep unfold_steps add_spec mul_spec exp_spec pred_spec sub_spec expLoop_eq fire_sound"
+THEOREMS="held_rep unfold_steps add_spec mul_spec exp_spec pred_spec sub_spec expLoop_eq expLoop_no_overflow fire_sound"
 axioms_ok() {
     local t
     for t in $THEOREMS; do

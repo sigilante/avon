@@ -362,6 +362,7 @@ end AvonChurch
 #print axioms AvonChurch.pred_spec
 #print axioms AvonChurch.sub_spec
 #print axioms AvonChurch.expLoop_eq
+#print axioms AvonChurch.expLoop_no_overflow
 #print axioms AvonChurch.fire_sound
 
 def main (args : List String) : IO UInt32 := do

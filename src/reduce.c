@@ -629,9 +629,10 @@ static int church_fire(R *r, unsigned op, unsigned k, uint32_t *curp) {
     }
     if (v > AV_WORD_MAX || 2 * v + 2 > WORD_BUILD_MAX) return 0;
     /* the answer's chain is live until it has unfolded, beside what the
-     * unfolding writes; the term builds both lazily.  So a chain past a
-     * quarter of the node cap declines, and so does one the arena cannot
-     * reserve: a fire should not end in SIZE a run the term would finish */
+     * unfolding writes; the term builds both lazily.  So, a heuristic, a
+     * chain past a quarter of the node cap declines, and so does one the
+     * arena cannot reserve: the cap is not weighed against the live set,
+     * so a fire can still end in SIZE near the cap where the term would not */
     if (2 * v + 2 > r->o->max_nodes / 4) return 0;
     if (!hensure(r, (size_t)(2 * v + 2), curp)) return 0;
     uint32_t c = church_build(a, (uint32_t)v);       /* church_suc is set: an op is registered */
@@ -1166,7 +1167,8 @@ static inline __attribute__((always_inline)) av_status whnf_share_d(R *r, const 
         if (av_tag(a, cur) == AV_JET && (av_left(a, cur) & AV_JET_CHURCH) == AV_JET_CHURCH) {
             /* a Church word: with f and x, C n f x is f (p f x), p its
              * predecessor, over the redex root---the reduct its term CSUC
-             * p reaches in five contractions.  Alone it is a value and a
+             * p reaches in five contractions, its inner root C n f
+             * written too.  Alone it is a value and a
              * normal form, as its term S B p is, p being one.  With f
              * alone the redex root C n f becomes CSUC p f, a fresh copy of
              * the term applied, which runs: its weak head normal form
@@ -1181,11 +1183,19 @@ static inline __attribute__((always_inline)) av_status whnf_share_d(R *r, const 
                 sroot_set(r, D, p, (av_node){ t, ssarg(r, D, p) }, &cur);
                 continue;
             }
+            /* the term's five contractions write two roots: C n f, which
+             * may be shared, becomes S (K f) (p f), and C n f x becomes
+             * f (p f x), p f one node in both, as they leave the graph */
             size_t p = r->top - 2;
             if (!sprepare(r, D, p, &cur)) return stop(r, bottom, cur, AV_SIZE);
-            if (!hensure(r, 2, &cur)) return stop(r, bottom, cur, AV_SIZE);
+            if (!hensure(r, 4, &cur)) return stop(r, bottom, cur, AV_SIZE);
             uint32_t f = av_res(a, ssarg(r, D, r->top - 1)), x = ssarg(r, D, p);
-            uint32_t pfx = reserved_app(a, reserved_app(a, word_pred(a, cur), f), x);
+            uint32_t pf = reserved_app(a, word_pred(a, cur), f);
+            uint32_t skf = reserved_app(a, AV_NODE_S, reserved_app(a, AV_NODE_K, f));
+            uint32_t inner = r->stk[r->top - 1];
+            if (!D || SK_KIND(inner) == SK_REAL)
+                arena_set(a, SK_BODY(inner), (av_node){ skf, pf });
+            uint32_t pfx = reserved_app(a, pf, x);
             if (o->profile) profile_rewrote(o->profile, r->stk[p]);
             sroot_set(r, D, p, (av_node){ f, pfx }, &cur);
             r->steps++;

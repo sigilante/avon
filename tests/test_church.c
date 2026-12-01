@@ -13,6 +13,8 @@
  *    (EXP 0 .. 4), firing once.
  *  - An operand not held runs the term; a divergent operand is never forced.
  *  - Copy mode runs a Church word's term, counts unchanged.
+ *  - Where C n f is shared, the unfold leaves it as the term's run would,
+ *    so weak head normal forms are share mode's on the plain term.
  *  - Collections keep Church words; fuel stops a run.
  *  - A Church word alone is a normal form, and making one never writes a
  *    word, so a numeral shared with an operation stays held.
@@ -72,8 +74,9 @@ typedef struct {
 } outcome;
 
 /*  src reduced: share mode with Church words and operations (church), or
- *  copy mode on the plain term. */
-static outcome run(const char *src, bool church, bool whnf, uint64_t fuel, uint32_t cap) {
+ *  on the plain term in share mode (share) or copy mode. */
+static outcome run_in(const char *src, bool church, bool share, bool whnf, uint64_t fuel,
+                      uint32_t cap) {
     outcome out = { .status = AV_SIZE };
     av_arena *a = av_arena_new(cap);
     av_parse_error pe;
@@ -83,7 +86,7 @@ static outcome run(const char *src, bool church, bool whnf, uint64_t fuel, uint3
     else if (church) t = AV_NONE;
     if (t == AV_NONE) { av_arena_free(a); return out; }
     av_opts o = av_opts_default();
-    o.strategy = church ? AV_SHARE : AV_COPY;
+    o.strategy = church || share ? AV_SHARE : AV_COPY;
     o.church = church;
     o.whnf_only = whnf;
     o.max_steps = fuel;
@@ -101,6 +104,10 @@ static outcome run(const char *src, bool church, bool whnf, uint64_t fuel, uint3
     av_buf_free(&b);
     av_arena_free(a);
     return out;
+}
+
+static outcome run(const char *src, bool church, bool whnf, uint64_t fuel, uint32_t cap) {
+    return run_in(src, church, false, whnf, fuel, cap);
 }
 
 TEST(a_church_word_prints_hashes_and_jams_as_its_numeral) {
@@ -321,6 +328,26 @@ TEST(a_fire_that_would_crowd_the_node_cap_declines) {
     free(src);
 }
 
+TEST(a_shared_partial_numeral_is_left_as_the_term_leaves_it) {
+    /* S (S I (K x)) I (C n f): C n f is shared between the unfolded call
+     * and an argument the weak head normal form shows */
+    const char *ctx[] = { "S (S I (K x)) I (%s f)", "S (S I I) (K y) (%s f)",
+                          "S (S (K g) I) (S I (K x)) (%s f)" };
+    for (unsigned n = 2; n <= 5; n++) {
+        char *c = numeral(n), src[4096];
+        for (size_t i = 0; i < sizeof ctx / sizeof *ctx; i++) {
+            snprintf(src, sizeof src, ctx[i], c);
+            for (int whnf = 1; whnf >= 0; whnf--) {
+                outcome j = run_in(src, true, true, whnf, UINT64_MAX, 1u << 12);
+                outcome p = run_in(src, false, true, whnf, UINT64_MAX, 1u << 12);
+                CHECK_EQ(j.status, p.status);
+                CHECK(strcmp(j.out, p.out) == 0);
+            }
+        }
+        free(c);
+    }
+}
+
 TEST_MAIN(
     TEST_CASE(a_church_word_prints_hashes_and_jams_as_its_numeral),
     TEST_CASE(a_church_word_unfolds_in_one_step),
@@ -331,4 +358,5 @@ TEST_MAIN(
     TEST_CASE(collections_keep_church_words_and_fuel_stops),
     TEST_CASE(a_church_word_alone_is_a_normal_form_and_stays_held),
     TEST_CASE(a_fire_that_would_crowd_the_node_cap_declines),
+    TEST_CASE(a_shared_partial_numeral_is_left_as_the_term_leaves_it),
 )
