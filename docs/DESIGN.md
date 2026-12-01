@@ -2099,64 +2099,87 @@ they were. Decided 2026-12-01, after reading SKEW's design (urbit,
 **A Church word is a numeral held as a number, and every reader still
 sees the numeral.** aviary's bracket abstraction spells the Church numeral
 n >= 2 as `CSUC` applied n - 1 times to `I`, 1 as `I` and 0 as `K I`,
-where `CSUC = S (S (K S) K)`, `\n f x. f (n f x)`. `C n`, for n >= 1, is a
-jet node flagged `AV_JET_CHURCH` (`AV_JET_WORD | AV_JET_SHARED`, a pair no
-other word carries): its id field holds n and its term is `CSUC p`, p the
-predecessor, a Church word, `I` or `K I`. `av_view` sees through it, so
-printing, the §5 hash and `jam` read the numeral itself. A Scott word is
-never a Church word: `av_is_word` and `av_numeral` refuse one, and a case
-joined to its instance (§6.10) does not take one for a Scott value.
+where `CSUC = S (S (K S) K)`, `\n f x. f (n f x)`. A Church word `C n` is
+a jet node flagged `AV_JET_CHURCH` (`AV_JET_WORD | AV_JET_SHARED`, a pair
+no other node carries: jet ids stay below the word flag). Its id field
+holds n and its term is `CSUC p`, p the predecessor: a Church word, `I` or
+`K I`. So in aviary's spelling n >= 2, the bare `I` being 1; a numeral
+that spells 1 as `CSUC (K I)` makes a word of 1. `av_view` sees through
+it, so printing, the §5 hash and `jam` read the numeral itself. A Church
+word is no Scott word: `av_is_word` and `av_numeral` refuse one, and so
+does the case join of §6.10.
 
 **A Church word applied to f and x unfolds in one step.** `C n f x`
-becomes `f (p f x)` over the redex root, two nodes. That is the reduct
-its term `CSUC p f x` reaches in five contractions, so normal forms and
-weak head normal forms are the unjetted ones byte for byte. Short of two
-arguments a Church word is a value; making a normal form, it becomes a
-fresh copy of its term, as a Scott word does. The unfold needs no option:
-Church words exist only where `--church` made them.
+becomes `f (p f x)` over the redex root, two nodes: the reduct its term
+`CSUC p f x` reaches in five contractions. Alone a Church word is a value
+and a normal form, as its term `S B p` is. Applied to f alone, the redex
+root `C n f` becomes `CSUC p f`, a fresh copy of the term, which runs to
+the term's weak head normal form `S (K f) (p f)`. So normal forms and
+weak head normal forms are the unjetted ones byte for byte, and the word
+node itself is never written: a numeral shared elsewhere stays held. The
+unfold needs no option, since Church words exist only where `--church`
+made them.
 
 **Church words come from the loaded term and from the operations.**
 `av_church_bind` turns every closed numeral of the loaded term into a
-Church word in place, children first. An operation's result is built in
-aviary's spelling, 2 v nodes for the numeral v.
+Church word in place, children first. An operation's answer is built in
+aviary's spelling, at most 2 v nodes for the numeral v.
 
 **The operations are aviary's terms, pinned node for node and checked
 by running.** ADD, MUL, EXP, PRED and SUB, as `combinator-benchmarks`
 family C writes them (`bench/families/c_church.py`), are registered as
 pinned jets (§6.15's `pin_register`). `av_church_on` first runs each term
 with no jets on every operand from 0 to 4 (EXP's exponent to 3, PRED's
-to 5), applied to two markers f and x, and refuses all five unless each
-normal form is `f` applied v times to `x`. MUL's term is `S (K S) K`,
-which is B, and EXP's is `S (K (S I)) K`, which is T. So they fire
-wherever B or T meets two Church numerals held, whatever the program
-meant. That is sound: `B m n f x` is `m (n f) x`, f applied m n times,
-and `T m n f x` is `n m f x`, m^n times.
+to 5), applied to two markers f and x. It registers all five only if
+each normal form is `f` applied v times to `x`, and none otherwise. MUL's
+term is `S (K S) K`, which is B, and EXP's is `S (K (S I)) K`, which is
+T. So they fire wherever B or T meets two Church numerals held and every
+operand, whatever the program meant: `B I I f x` becomes `I f x`. That
+is sound, since `B m n f x` is `m (n f) x`, f applied m n times, and
+`T m n f x` is `n m f x`, m^n times; it rewrites a term into another
+convertible one. The B inside each numeral's own `CSUC` is matched too,
+but the scan replaces it with the numeral, so `--church`'s count of
+operation sites leaves it out.
 
 **An operation fires only with every operand, the numerals held.** ADD,
 MUL, EXP and SUB take m, n, f and x; PRED takes n, f and x. When the
 numerals are Church words, `I` or `K I`, the redex root becomes `C v f`
 applied to x, one step, v the answer; SUB and PRED truncate at 0, as
 their terms do. Otherwise the jet node runs its term, which holds no
-redex, in place. So an operation forces nothing its term would not: `MUL
-(K I) Ω f x` is `x`. A result past `WORD_BUILD_MAX` nodes, 2^20, runs the
-term, which builds it lazily.
+redex, in place; every jet node `--church` makes owns its term. So an
+operation forces nothing its term would not: `MUL (K I) Ω f x` is `x`. A
+B or T with every operand but no numerals held counts as a decline, so
+ordinary uses of B and T swell that count.
+
+**A fire declines where the term would fare better.** The answer's chain
+is live until it has unfolded, beside what the unfolding writes, where
+the term builds both lazily. So an answer past `WORD_BUILD_MAX` nodes,
+2^20, or past a quarter of the node cap, declines, and so does one the
+arena cannot reserve. Under `--max-nodes=100000`, `MUL 300 300 f x`
+declines and finishes as the term does, where firing ended in SIZE.
 
 **What a fire preserves.** A fire's result is convertible with the redex,
 not a reduct of it: both reduce to f applied v times to x. Normal forms
 are therefore the unjetted ones, by confluence. A weak head normal form
 reached through a fire may differ from the unjetted one inside an
-argument, as with the bit-string operations (§6.10). The unfold alone
-changes nothing.
+argument, as with the bit-string operations (§6.10). Fuel counts steps:
+one fire stands for the work of its term, about five contractions per
+unit of the answer, as one numeral operation does for skijack's (§6.10).
 
 **Neither the pin nor the check on small operands is a proof.** A Lean
 proof that each term computes its operation on every pair of Church
 numerals, as `lean/Words.lean` gives the Scott operations, is a follow-up.
-The reducer's glue stays trusted. `--church` does not yet combine with
-`--templates` or `--discover`.
+The reducer's glue stays trusted. Church words do not yet combine with
+templates: `av_church_on` refuses an arena with templates loaded,
+`av_templates_bind` one with Church words on, and avon refuses `--church`
+with `--templates` or `--discover`.
 
 **Results, 2026-12-01** (avon `church-jets`; combinator-benchmarks family
-C, its 54 SKI rows that halt, share mode with and without `--church`;
-every read-back numeral the expected one in both):
+C, its 54 SKI rows that halt, share mode with and without `--church`,
+`tests/church_family_c.py`). On every row both runs are NORMAL, their
+normal forms are the same bytes, and each reads back the expected
+numeral. `tests/test_church.c` checks normal forms against copy mode on
+operands to 6.
 
 | row | value | share | `--church` |
 |---|---:|---:|---:|
@@ -2166,19 +2189,22 @@ every read-back numeral the expected one in both):
 | PRED 100 | 99 | 1,537 | 100 |
 | SUB 100 30 | 70 | 27,529 | 71 |
 | FACT 7 by Y | 5,040 | 2,560,450 | 1,866,875 |
+| FACT 8 by Y | 40,320 | 26,493,775 | 20,188,236 |
 | FIB 20 | 6,765 | 92,791 | 92,715 |
 | ACK 3 7 | 1,021 | 1,738,493 | 1,738,461 |
+| ACK 3 11 | 16,381 | 447,245,065 | 447,245,017 |
 | Collatz 27 | 111 | 3,192,335 | 3,191,028 |
 
 Counts are steps: contractions, unfolds and operations, one each. On
 literal operands an operation fires once and the answer unfolds, so the
 count falls to about the answer's size. In programs that compute their
 numerals the operations rarely fire. Their operands are calls such as
-`MUL (SUCC k) acc`, not numerals held, and a Church numeral cannot be
-forced to one. The unfold still saves four contractions in five where a
-literal numeral is applied. Wall times, one run each, are under 0.1 s on
-all but five rows; FACT 8 by Y fell from 0.37 s to 0.29 s, and ACK 3 11,
-447 million steps, took 7.05 s either way.
+`MUL (SUCC k) acc`, or `I n` where bracket abstraction passed a variable,
+not numerals held, and a Church numeral cannot be forced to one. The
+unfold still saves four contractions in five where a literal numeral is
+applied. Wall times, one run each, are under 0.1 s on all but five rows;
+FACT 8 by Y took 0.41 s and 0.31 s, ACK 3 11 7.40 s and 6.67 s, and two
+earlier runs put ACK 3 11 at 7.05 s both ways, so that difference is noise.
 
 ## 7. The interpreter jet
 

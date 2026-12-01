@@ -982,7 +982,7 @@ static uint32_t copy_template(av_arena *a, uint32_t root, const av_jet *j,
             for (unsigned i = 0; args && i < j->arity; i++)
                 if (x == a->jet_mark[i]) built = args[i];
         } else if (av_tag(a, x) == AV_JET) {
-            built = fresh_jets
+            built = fresh_jets && !(av_left(a, x) & AV_JET_WORD)   /* a word has no jet id */
                 ? jet_node(a, AV_JET_ID(av_left(a, x)) | AV_JET_SHARED, av_right(a, x))
                 : x;
             if (built == AV_NONE) goto done;
@@ -1035,7 +1035,7 @@ uint32_t jet_instance(av_arena *a, uint32_t id, const uint32_t *args,
         uint32_t n;
         if (p == OP_JET) {
             uint32_t c = OPERAND(q);
-            n = fresh_jets
+            n = fresh_jets && !(av_left(a, c) & AV_JET_WORD)       /* a word has no jet id */
                 ? jet_node(a, AV_JET_ID(av_left(a, c)) | AV_JET_SHARED, av_right(a, c))
                 : c;
             if (fresh_jets && n != AV_NONE && a->jetstats)   /* of id's residual */

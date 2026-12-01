@@ -47,10 +47,11 @@ typedef struct { uint32_t l, r; } av_node;
 #define AV_JET_LIST   (1u << 27)
 #define AV_WORD_MAX   (AV_JET_LIST - 1u)
 //  A Church word is a word flagged AV_JET_SHARED too, a flag no other word
-//  carries: C n, the Church numeral n >= 2 held as a number, its term
-//  CSUC (C (n-1)), C 1 being I and C 0 K I, where CSUC is S (S (K S) K),
-//  so the predecessor is always its term's right child (church.c).  Its
-//  id field holds n.
+//  carries: C n, a Church numeral n >= 1 spelled CSUC p and held as a
+//  number, its term CSUC p, p a Church word, I (1) or K I (0), where CSUC is
+//  S (S (K S) K), so the predecessor is always its term's right child
+//  (church.c).  aviary spells 1 as the bare I, never a word.  Its id field
+//  holds n.
 #define AV_JET_CHURCH (AV_JET_WORD | AV_JET_SHARED)
 
 //  The most arguments a jet or template takes: 64, the width of the
@@ -412,7 +413,8 @@ typedef struct {
                                    dispatch; copy mode ignores it         */
     bool        church;         /* share mode: Church numerals' operations
                                    on Church words (church.c); copy mode
-                                   ignores it                             */
+                                   ignores it, and avon's --church refuses
+                                   copy mode                              */
     bool        fix;            /* share mode: Y g unfolds to g (Y g) in
                                    one step; copy mode ignores it */
     bool        fix_shared;     /* with fix: every unfolding of a g passes
@@ -499,9 +501,11 @@ typedef struct {
                                   steps                                   */
     uint64_t  church_ops;   /* Church numeral operations run on Church
                                words, one step each, among steps          */
-    uint64_t  church_declines;  /* operations that met an operand not a
-                                   Church numeral held, or a result past
-                                   the build bound, and ran their term    */
+    uint64_t  church_declines;  /* operations with every operand that met
+                                   a numeral not held, or a result past
+                                   the build bound, and ran their term;
+                                   MUL is B and EXP is T, so ordinary uses
+                                   of B and T count here                  */
 } av_result;
 
 av_opts   av_opts_default(void);

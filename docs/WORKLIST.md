@@ -10,11 +10,13 @@ design lives. Last revised 2026-10-29.
   §6.16). `--church` (share mode) turns a Church-encoded client's closed numerals into
   Church words, each unfolding in one step to its term's own reduct, and runs aviary's ADD,
   MUL, EXP, PRED and SUB natively on numerals held. On combinator-benchmarks family C (54
-  halting SKI rows) every read-back numeral is the expected one, and normal forms are
-  copy mode's; literal-operand rows fall to about the answer's size, and programs that
-  compute their numerals barely change. `tests/test_church.c`. Open: a Lean proof of the
-  five operations, as `lean/Words.lean` has for the Scott ones; `--church` with
-  `--templates`; the paired Church/Scott encoding benchmark.
+  halting SKI rows, `tests/church_family_c.py`) every read-back numeral is the expected
+  one and normal forms are the same bytes with `--church` and without; literal-operand
+  rows fall to about the answer's size, and programs that compute their numerals barely
+  change. `tests/test_church.c` checks normal forms against copy mode on operands to 6.
+  Reviewed by Dwarf and Angel (2026-12-01); their findings are fixed. Open: a Lean proof
+  of the five operations, as `lean/Words.lean` has for the Scott ones; Church words with
+  templates; the paired Church/Scott encoding benchmark.
 
 - **SKIlark 0.10.0 pinned** (2026-11-07). `tests/pins.sh` moves SKIlark from `1025e36` to
   `dfd4789`, its 0.10.0 merge (SKIlark #33): skijack 0.2.6, CI on Avon `a4b2db4`, a

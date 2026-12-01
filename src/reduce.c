@@ -605,7 +605,8 @@ static int word_fire(R *r, uint32_t id, unsigned op, unsigned k, uint32_t *curp)
 /*  A Church numeral operation at the head with its k operands, the
  *  numerals first, then f and x: 1 fired, the numerals being held (K I, I
  *  or Church words), the redex root now C v f, v the answer, applied to x;
- *  0 declined, to run its term; -1 SIZE.  The answer's numeral is built
+ *  0 declined, to run its term, also when the answer's nodes cannot be
+ *  had; -1 SIZE.  The answer's numeral is built
  *  whole, 2 v nodes, so past WORD_BUILD_MAX the term runs instead, which
  *  builds it lazily. */
 static int church_fire(R *r, unsigned op, unsigned k, uint32_t *curp) {
@@ -627,8 +628,13 @@ static int church_fire(R *r, unsigned op, unsigned k, uint32_t *curp) {
     default: return 0;
     }
     if (v > AV_WORD_MAX || 2 * v + 2 > WORD_BUILD_MAX) return 0;
-    if (!hensure(r, (size_t)(2 * v + 2), curp)) return -1;
-    uint32_t c = church_build(a, (uint32_t)v);
+    /* the answer's chain is live until it has unfolded, beside what the
+     * unfolding writes; the term builds both lazily.  So a chain past a
+     * quarter of the node cap declines, and so does one the arena cannot
+     * reserve: a fire should not end in SIZE a run the term would finish */
+    if (2 * v + 2 > r->o->max_nodes / 4) return 0;
+    if (!hensure(r, (size_t)(2 * v + 2), curp)) return 0;
+    uint32_t c = church_build(a, (uint32_t)v);       /* church_suc is set: an op is registered */
     uint32_t f = av_res(a, sarg(r, r->top - (k - 1)));          /* reread */
     uint32_t cf = c == AV_NONE ? AV_NONE : arena_app_reserved(a, c, f);
     AV_ALWAYS(cf != AV_NONE, "allocation past what ensure() reserved");
@@ -1160,18 +1166,19 @@ static inline __attribute__((always_inline)) av_status whnf_share_d(R *r, const 
         if (av_tag(a, cur) == AV_JET && (av_left(a, cur) & AV_JET_CHURCH) == AV_JET_CHURCH) {
             /* a Church word: with f and x, C n f x is f (p f x), p its
              * predecessor, over the redex root---the reduct its term CSUC
-             * p reaches in five contractions; short of them, a value---but,
-             * making the normal form, its term, fresh so the word's own
-             * stays whole */
+             * p reaches in five contractions.  Alone it is a value and a
+             * normal form, as its term S B p is, p being one.  With f
+             * alone the redex root C n f becomes CSUC p f, a fresh copy of
+             * the term applied, which runs: its weak head normal form
+             * S (K f) (p f) is the term's.  The word itself is never
+             * written, so whatever shares it still holds the numeral */
+            if (r->top == bottom) break;
             if (r->top - bottom < 2) {
-                if (!r->normal) break;
-                r->jnode = cur;
-                if (!ensure(r, 1 + r->nvirt)) return stop(r, bottom, r->jnode, AV_SIZE);
-                cur = r->jnode;
-                r->jnode = AV_NONE;
+                size_t p = r->top - 1;
+                if (!sprepare(r, D, p, &cur)) return stop(r, bottom, cur, AV_SIZE);
+                if (!hensure(r, 1, &cur)) return stop(r, bottom, cur, AV_SIZE);
                 uint32_t t = reserved_app(a, a->church_suc, word_pred(a, cur));
-                arena_set(a, cur, (av_node){ (AV_IND << AV_TAG_SHIFT) | t, 0 });
-                cur = t;
+                sroot_set(r, D, p, (av_node){ t, ssarg(r, D, p) }, &cur);
                 continue;
             }
             size_t p = r->top - 2;

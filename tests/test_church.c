@@ -7,12 +7,17 @@
  *  - A Church word prints, hashes and jams as its numeral; Scott words are
  *    unaffected.
  *  - A Church word applied to f and x unfolds in one step, to the reduct
- *    its term reaches, so even a weak head normal form is copy mode's.
+ *    its term reaches, so even a weak head normal form is copy mode's; one
+ *    applied to f alone runs its term, whose weak head normal form it is.
  *  - Every operation agrees with copy mode's normal form on operands 0 .. 6
  *    (EXP 0 .. 4), firing once.
  *  - An operand not held runs the term; a divergent operand is never forced.
  *  - Copy mode runs a Church word's term, counts unchanged.
  *  - Collections keep Church words; fuel stops a run.
+ *  - A Church word alone is a normal form, and making one never writes a
+ *    word, so a numeral shared with an operation stays held.
+ *  - A fire whose answer would crowd the node cap declines, and the term
+ *    finishes the run.
  */
 
 #include <stdio.h>
@@ -112,6 +117,10 @@ TEST(a_church_word_prints_hashes_and_jams_as_its_numeral) {
     uint32_t n = 0;
     CHECK(av_church(a, t, &n) && n == 5);
     CHECK_EQ(words, 4);                     /* C2 .. C5; C1 is I */
+    long sites = -1;
+    uint32_t t2 = av_parse(a, c5, strlen(c5), &pe);
+    REQUIRE(av_church_bind(a, t2, NULL, &sites) != AV_NONE);
+    CHECK_EQ(sites, 0);                     /* the B in each CSUC is no site */
     CHECK(!av_is_word(a, av_res(a, t)) && !av_is_list(a, av_res(a, t)));
     uint32_t w;
     CHECK(!av_numeral(a, t, &w));           /* no Scott numeral */
@@ -149,6 +158,18 @@ TEST(a_church_word_unfolds_in_one_step) {
     CHECK(strcmp(jw.out, pw.out) == 0);
     CHECK_EQ(jw.steps, 1);
     CHECK_EQ(pw.steps, 5);
+    /* with f alone: S (K f) (p f), the term's weak head normal form */
+    snprintf(src, sizeof src, "%s f", c6);
+    outcome j1 = run(src, true, true, UINT64_MAX, 1u << 12);
+    outcome p1 = run(src, false, true, UINT64_MAX, 1u << 12);
+    CHECK_EQ(j1.status, AV_WHNF);
+    CHECK(strcmp(j1.out, p1.out) == 0);
+    CHECK_EQ(j1.steps, p1.steps);
+    /* alone it is a value, as its term is */
+    outcome j0 = run(c6, true, true, UINT64_MAX, 1u << 12);
+    outcome p0 = run(c6, false, true, UINT64_MAX, 1u << 12);
+    CHECK(strcmp(j0.out, p0.out) == 0);
+    CHECK_EQ(j0.steps, 0);
     free(c6);
     free(want);
 }
@@ -245,6 +266,61 @@ TEST(collections_keep_church_words_and_fuel_stops) {
     free(want);
 }
 
+TEST(a_church_word_alone_is_a_normal_form_and_stays_held) {
+    char *c7 = numeral(7), src[8192];
+    const char *ctx[] = { "%s", "K %s y", "g %s", "S (K g) I %s" };
+    for (size_t i = 0; i < sizeof ctx / sizeof *ctx; i++) {
+        snprintf(src, sizeof src, ctx[i], c7);
+        outcome j = run(src, true, false, UINT64_MAX, 1u << 12);
+        outcome p = run(src, false, false, UINT64_MAX, 1u << 12);
+        CHECK_EQ(j.status, AV_NORMAL);
+        CHECK(strcmp(j.out, p.out) == 0);
+    }
+    /* (\n. h n (ADD n n g y)) 7: h's argument is normalized first, and
+     * the shared numeral must still be held after: ADD's operands are the
+     * calls I n, so ADD declines, but n unfolds in one step each time */
+    char lam[8192];
+    snprintf(lam, sizeof lam, "S (S (K h) I) (S (S (S (S (K (%s)) I) I) (K g)) (K y)) %s",
+             av_church_pinned(AV_COP_ADD), c7);
+    outcome j = run(lam, true, false, UINT64_MAX, 1u << 12);
+    outcome p = run(lam, false, false, UINT64_MAX, 1u << 12);
+    CHECK_EQ(j.status, AV_NORMAL);
+    CHECK(strcmp(j.out, p.out) == 0);
+    CHECK_EQ(j.unfolds, 2 * 6);
+    CHECK(j.steps < p.steps);
+    free(c7);
+}
+
+TEST(a_fire_that_would_crowd_the_node_cap_declines) {
+    /* MUL 300 300 f x: its answer's chain, 180,002 nodes, is past a quarter
+     * of a 100,000 cap; the term runs and finishes */
+    char *c = numeral(300);
+    REQUIRE(c);
+    size_t len = 2 * strlen(c) + 256;
+    char *src = malloc(len);
+    REQUIRE(src);
+    snprintf(src, len, "(%s) %s %s f x", av_church_pinned(AV_COP_MUL), c, c);
+    av_arena *a = av_arena_new(1u << 12);
+    av_parse_error pe;
+    const char *err = NULL;
+    REQUIRE(a && av_church_on(a, &err));
+    uint32_t t = av_church_bind(a, av_parse(a, src, strlen(src), &pe), NULL, NULL);
+    REQUIRE(t != AV_NONE);
+    av_opts o = av_opts_default();
+    o.strategy = AV_SHARE;
+    o.church = true;
+    o.max_nodes = 100000;
+    av_root_push(a, &t);
+    av_result r = av_reduce(a, t, &o);
+    av_root_pop(a);
+    CHECK_EQ(r.status, AV_NORMAL);
+    CHECK_EQ(r.church_ops, 0);
+    CHECK_EQ(r.church_declines, 1);
+    av_arena_free(a);
+    free(c);
+    free(src);
+}
+
 TEST_MAIN(
     TEST_CASE(a_church_word_prints_hashes_and_jams_as_its_numeral),
     TEST_CASE(a_church_word_unfolds_in_one_step),
@@ -253,4 +329,6 @@ TEST_MAIN(
     TEST_CASE(a_divergent_operand_is_never_forced),
     TEST_CASE(copy_mode_runs_a_church_words_term),
     TEST_CASE(collections_keep_church_words_and_fuel_stops),
+    TEST_CASE(a_church_word_alone_is_a_normal_form_and_stays_held),
+    TEST_CASE(a_fire_that_would_crowd_the_node_cap_declines),
 )

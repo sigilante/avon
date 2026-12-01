@@ -1,9 +1,11 @@
 /**  church.c
  *
  *  Church words: Church numerals held as numbers, for clients that are not
- *  Scott-encoded (DESIGN.md §6.16).  C n, for n >= 1, is a jet node
- *  flagged AV_JET_CHURCH whose id field holds n and whose term is CSUC p,
- *  p the predecessor: a Church word, I (1) or K I (0).  CSUC is
+ *  Scott-encoded (DESIGN.md §6.16).  C n is a jet node flagged
+ *  AV_JET_CHURCH whose id field holds n and whose term is CSUC p, p the
+ *  predecessor: a Church word, I (1) or K I (0).  So n >= 2 in aviary's
+ *  spelling, whose 1 is the bare leaf I, and n >= 1 where a numeral spells
+ *  1 as CSUC (K I).  CSUC is
  *  S (S (K S) K), \n f x. f (n f x), the successor aviary's bracket
  *  abstraction writes in every numeral: it spells n >= 2 as CSUC applied
  *  n - 1 times to I, 1 as I and 0 as K I.  A reader sees the numeral
@@ -126,6 +128,39 @@ static bool scan(av_arena *a, uint32_t t, long *made) {
     return ok;
 }
 
+/*  The operation jet nodes reachable from t once the numerals are words:
+ *  the B inside each numeral's CSUC went with the numeral.  -1: out of
+ *  memory. */
+static long sites(const av_arena *a, uint32_t t) {
+    nmap seen = { 0 };
+    size_t cap = 256, top = 0;
+    uint32_t *todo = malloc(cap * sizeof *todo);
+    long n = todo ? 0 : -1;
+    if (todo) todo[top++] = t;
+    while (n >= 0 && top) {
+        uint32_t x = av_res(a, todo[--top]);
+        uint64_t v;
+        if (nmap_get(&seen, x, &v)) continue;
+        if (!nmap_put(&seen, x, 1)) { n = -1; break; }
+        if (av_tag(a, x) == AV_JET) {
+            if (av_left(a, x) & AV_JET_WORD) continue;      /* a numeral */
+            if (a->jets[AV_JET_ID(av_left(a, x))].church_op) n++;
+            x = av_res(a, av_right(a, x));
+        }
+        if (av_tag(a, x) != AV_APP) continue;
+        if (top + 2 > cap) {
+            uint32_t *q = realloc(todo, (cap *= 2) * sizeof *q);
+            if (!q) { n = -1; break; }
+            todo = q;
+        }
+        todo[top++] = av_left(a, x);
+        todo[top++] = av_right(a, x);
+    }
+    free(todo);
+    nmap_free(&seen);
+    return n;
+}
+
 /*  ----------------------------------------------------------- admission */
 
 static uint32_t parse_text(av_arena *a, const char *s) {
@@ -199,27 +234,38 @@ static bool admit(av_arena *a, unsigned op) {
 
 bool av_church_on(av_arena *a, const char **err) {
     if (a->church_suc) return true;
+    if (a->ntmpls) {
+        *err = "Church words do not yet combine with templates";
+        return false;
+    }
     if (!jet_marks(a)) { *err = "out of memory"; return false; }
     uint32_t s = parse_text(a, CSUC_TEXT);
     if (s == AV_NONE) { *err = "out of memory"; return false; }
-    a->church_suc = s;
+    a->church_suc = s;                      /* admit's numerals read it */
     for (unsigned op = 1; op < AV_COP_COUNT; op++) {
         if (!admit(a, op)) {
             a->church_suc = 0;
             *err = "a Church operation's term disagrees with its native code";
             return false;
         }
+    }
+    /* every term admitted: register all five, or none */
+    uint32_t ids[AV_COP_COUNT];
+    for (unsigned op = 1; op < AV_COP_COUNT; op++) {
         uint32_t p = parse_text(a, PINNED[op]);
-        if (p == AV_NONE) { a->church_suc = 0; *err = "out of memory"; return false; }
-        uint32_t id = pin_register(a, p, NULL, NULL, NULL, err);
-        if (id == AV_NONE) { a->church_suc = 0; return false; }
-        if (a->jets[id].church_op || a->jets[id].p2 || a->jets[id].nock_dec ||
-            a->jets[id].hoon_dec) {
-            a->church_suc = 0;
+        ids[op] = p == AV_NONE ? AV_NONE : pin_register(a, p, NULL, NULL, NULL, err);
+        if (p == AV_NONE) *err = "out of memory";
+        if (ids[op] != AV_NONE && (a->jets[ids[op]].church_op || a->jets[ids[op]].p2 ||
+                                   a->jets[ids[op]].nock_dec || a->jets[ids[op]].hoon_dec)) {
             *err = "the term's digest is already another kind of jet";
+            ids[op] = AV_NONE;
+        }
+        if (ids[op] == AV_NONE) {
+            for (unsigned q = 1; q < op; q++) a->jets[ids[q]].church_op = 0;
+            a->church_suc = 0;
             return false;
         }
-        a->jets[id].church_op = (uint8_t)op;
+        a->jets[ids[op]].church_op = (uint8_t)op;
     }
     return true;
 }
@@ -230,16 +276,11 @@ uint32_t av_church_bind(av_arena *a, uint32_t t, long *words, long *ops) {
     if (!a->church_suc) return t;
     t = av_jets_match(a, t);
     if (t == AV_NONE) return AV_NONE;
-    long kept = 0;
-    for (uint32_t id = 0; id < a->njets; id++) {
-        if (!a->jets[id].church_op) continue;
-        long k = av_pin_bind(a, t, id);
-        if (k < 0) return AV_NONE;
-        kept += k;
-    }
+    for (uint32_t id = 0; id < a->njets; id++)
+        if (a->jets[id].church_op && av_pin_bind(a, t, id) < 0) return AV_NONE;
     long made = 0;
     if (!scan(a, t, &made)) return AV_NONE;
     if (words) *words = made;
-    if (ops) *ops = kept;
+    if (ops && (*ops = sites(a, t)) < 0) return AV_NONE;
     return t;
 }
