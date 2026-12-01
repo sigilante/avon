@@ -6,6 +6,16 @@ design lives. Last revised 2026-10-29.
 
 ## Done since the last revision
 
+- **Church numerals held as numbers** (2026-12-01, branch `church-jets`; `DESIGN.md`
+  §6.16). `--church` (share mode) turns a Church-encoded client's closed numerals into
+  Church words, each unfolding in one step to its term's own reduct, and runs aviary's ADD,
+  MUL, EXP, PRED and SUB natively on numerals held. On combinator-benchmarks family C (54
+  halting SKI rows) every read-back numeral is the expected one, and normal forms are
+  copy mode's; literal-operand rows fall to about the answer's size, and programs that
+  compute their numerals barely change. `tests/test_church.c`. Open: a Lean proof of the
+  five operations, as `lean/Words.lean` has for the Scott ones; `--church` with
+  `--templates`; the paired Church/Scott encoding benchmark.
+
 - **SKIlark 0.10.0 pinned** (2026-11-07). `tests/pins.sh` moves SKIlark from `1025e36` to
   `dfd4789`, its 0.10.0 merge (SKIlark #33): skijack 0.2.6, CI on Avon `a4b2db4`, a
   changelog. No fixture changes: at the new pin, with Avon's pinned skijack, `skilark.export`

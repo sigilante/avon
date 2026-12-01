@@ -74,6 +74,12 @@ uint32_t word_succ(av_arena *a, uint32_t pred);
 static inline uint32_t word_pred(const av_arena *a, uint32_t w) {
     return av_right(a, av_right(a, w));
 }
+/*  Church words (church.c): C (n+1) over pred, a Church numeral held (K I,
+ *  I or a Church word), in two reserved nodes, or AV_NONE if pred is not
+ *  one; its predecessor is word_pred's.  church_build: the Church numeral
+ *  v, I for 1 and K I for 0, in 2 v reserved nodes. */
+uint32_t church_succ(av_arena *a, uint32_t pred);
+uint32_t church_build(av_arena *a, uint32_t v);
 /*  List words (words.c): L (n+1), the cell of x before rest, a list held
  *  (K or a list word), in three reserved nodes, or AV_NONE if rest is not
  *  one; a list word's head and rest. */

@@ -2086,6 +2086,100 @@ arm bound at its three tree occurrences. The shared form binds nothing:
 cores, lazy stacks, the bare arm, a tree copy and `hoon_dec_7` itself
 (`tests/data/hoon-dec/`) to the unjetted normal forms.
 
+### 6.16 Church numerals held as numbers
+
+**Avon's base stays S, K and I; Church-encoded clients get data jets of
+their own.** SKIjack and SKIlark use Scott numerals, chosen for the
+self-interpreter (§6.10), but a client need not. With `--church`, share
+mode holds a Church numeral as a number and runs five operations on it
+natively. Copy mode, the witness and a run without `--church` are what
+they were. Decided 2026-12-01, after reading SKEW's design (urbit,
+`skew` branch), which stores Church numerals as naturals.
+
+**A Church word is a numeral held as a number, and every reader still
+sees the numeral.** aviary's bracket abstraction spells the Church numeral
+n >= 2 as `CSUC` applied n - 1 times to `I`, 1 as `I` and 0 as `K I`,
+where `CSUC = S (S (K S) K)`, `\n f x. f (n f x)`. `C n`, for n >= 1, is a
+jet node flagged `AV_JET_CHURCH` (`AV_JET_WORD | AV_JET_SHARED`, a pair no
+other word carries): its id field holds n and its term is `CSUC p`, p the
+predecessor, a Church word, `I` or `K I`. `av_view` sees through it, so
+printing, the §5 hash and `jam` read the numeral itself. A Scott word is
+never a Church word: `av_is_word` and `av_numeral` refuse one, and a case
+joined to its instance (§6.10) does not take one for a Scott value.
+
+**A Church word applied to f and x unfolds in one step.** `C n f x`
+becomes `f (p f x)` over the redex root, two nodes. That is the reduct
+its term `CSUC p f x` reaches in five contractions, so normal forms and
+weak head normal forms are the unjetted ones byte for byte. Short of two
+arguments a Church word is a value; making a normal form, it becomes a
+fresh copy of its term, as a Scott word does. The unfold needs no option:
+Church words exist only where `--church` made them.
+
+**Church words come from the loaded term and from the operations.**
+`av_church_bind` turns every closed numeral of the loaded term into a
+Church word in place, children first. An operation's result is built in
+aviary's spelling, 2 v nodes for the numeral v.
+
+**The operations are aviary's terms, pinned node for node and checked
+by running.** ADD, MUL, EXP, PRED and SUB, as `combinator-benchmarks`
+family C writes them (`bench/families/c_church.py`), are registered as
+pinned jets (§6.15's `pin_register`). `av_church_on` first runs each term
+with no jets on every operand from 0 to 4 (EXP's exponent to 3, PRED's
+to 5), applied to two markers f and x, and refuses all five unless each
+normal form is `f` applied v times to `x`. MUL's term is `S (K S) K`,
+which is B, and EXP's is `S (K (S I)) K`, which is T. So they fire
+wherever B or T meets two Church numerals held, whatever the program
+meant. That is sound: `B m n f x` is `m (n f) x`, f applied m n times,
+and `T m n f x` is `n m f x`, m^n times.
+
+**An operation fires only with every operand, the numerals held.** ADD,
+MUL, EXP and SUB take m, n, f and x; PRED takes n, f and x. When the
+numerals are Church words, `I` or `K I`, the redex root becomes `C v f`
+applied to x, one step, v the answer; SUB and PRED truncate at 0, as
+their terms do. Otherwise the jet node runs its term, which holds no
+redex, in place. So an operation forces nothing its term would not: `MUL
+(K I) Ω f x` is `x`. A result past `WORD_BUILD_MAX` nodes, 2^20, runs the
+term, which builds it lazily.
+
+**What a fire preserves.** A fire's result is convertible with the redex,
+not a reduct of it: both reduce to f applied v times to x. Normal forms
+are therefore the unjetted ones, by confluence. A weak head normal form
+reached through a fire may differ from the unjetted one inside an
+argument, as with the bit-string operations (§6.10). The unfold alone
+changes nothing.
+
+**Neither the pin nor the check on small operands is a proof.** A Lean
+proof that each term computes its operation on every pair of Church
+numerals, as `lean/Words.lean` gives the Scott operations, is a follow-up.
+The reducer's glue stays trusted. `--church` does not yet combine with
+`--templates` or `--discover`.
+
+**Results, 2026-12-01** (avon `church-jets`; combinator-benchmarks family
+C, its 54 SKI rows that halt, share mode with and without `--church`;
+every read-back numeral the expected one in both):
+
+| row | value | share | `--church` |
+|---|---:|---:|---:|
+| ADD 1000 1000 | 2,000 | 10,003 | 2,001 |
+| MUL 100 100 | 10,000 | 20,598 | 10,001 |
+| EXP 2 16 | 65,536 | 131,215 | 65,537 |
+| PRED 100 | 99 | 1,537 | 100 |
+| SUB 100 30 | 70 | 27,529 | 71 |
+| FACT 7 by Y | 5,040 | 2,560,450 | 1,866,875 |
+| FIB 20 | 6,765 | 92,791 | 92,715 |
+| ACK 3 7 | 1,021 | 1,738,493 | 1,738,461 |
+| Collatz 27 | 111 | 3,192,335 | 3,191,028 |
+
+Counts are steps: contractions, unfolds and operations, one each. On
+literal operands an operation fires once and the answer unfolds, so the
+count falls to about the answer's size. In programs that compute their
+numerals the operations rarely fire. Their operands are calls such as
+`MUL (SUCC k) acc`, not numerals held, and a Church numeral cannot be
+forced to one. The unfold still saves four contractions in five where a
+literal numeral is applied. Wall times, one run each, are under 0.1 s on
+all but five rows; FACT 8 by Y fell from 0.37 s to 0.29 s, and ACK 3 11,
+447 million steps, took 7.05 s either way.
+
 ## 7. The interpreter jet
 
 **It is Avon's level-1 interpreter, not an optimization of one.** Vere runs
