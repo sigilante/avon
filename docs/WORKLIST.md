@@ -6,6 +6,13 @@ design lives. Last revised 2026-10-29.
 
 ## Done since the last revision
 
+- **lean-ski pinned at `51e1629`** (2026-12-01). `tests/pins.sh` moves lean-ski from
+  `ab92b47` (#69) to `51e1629` (#114), 278 commits later. At the new pin, locally: the six
+  Lean checks pass (words, church, templates, fix, interp, jets), and four of the five
+  witness checks (jet, probe, zk-jet, p2). `witness-check` verified every target up to
+  `tower.t1`, whose proof needs more than 4 GB, past the machine's limit; the `pinned`
+  workflow runs it on CI.
+
 - **Church numerals held as numbers** (2026-12-01, branch `church-jets`; `DESIGN.md`
   §6.16). `--church` (share mode) turns a Church-encoded client's closed numerals into
   Church words, each unfolding in one step to its term's own reduct, and runs aviary's ADD,
