@@ -367,6 +367,32 @@ copy mode as lean-ski's `step?`, one fuel unit per step-attempt, which
 structure and the outcome's encoding; and residual jets inside the object run
 keeping copy-mode counts (§6.5).
 
+## 8a. The Church numeral operations (2026-12-01)
+
+**Proved.** `lean/Church.lean` proves the five operations `--church` runs
+natively (`DESIGN.md` §6.16), and prints their pins as `src/church_pins.h`,
+which `src/church.c` matches; `make church-lean-check` (`tests/church_lean_check.sh`)
+compares the print byte for byte and checks every theorem rests on `propext`
+and `Quot.sound` alone.
+
+- **Obligation 1.** `add_spec`, `mul_spec`, `exp_spec`, `pred_spec` and
+  `sub_spec`: aviary's ADD, MUL, EXP, PRED and SUB, applied to any Church
+  numerals by behaviour (`Rep t n`: `t ⬝ f ⬝ x ↠ f^n x`) and to f and x,
+  reduce to `f` applied to `x` m + n, m n, m^n, n - 1 and m - n times, the
+  last two truncating at 0. `held_rep` makes every numeral the C reads
+  (`K I`, `I`, `CSUC p`) such a numeral, and `unfold_steps` makes the
+  one-step unfold five head contractions of the term.
+- **Obligation 2.** `fireC` is `church_fire`'s arithmetic: the answer,
+  EXP's loop with its early stop (`expLoop_eq`; `expLoop_no_overflow` keeps
+  the product in `uint64_t`), and the declines. `fire_sound`: whenever it
+  fires with v, the redex and the answer `church_build` builds both reduce
+  to `f^v x`, so the fire is convertible with the redex.
+- **The method** is §4's, simpler: no operation recurses, so each is one
+  symbolic run the kernel checks (`run`), and the numerals' iteration is
+  induction on n (`iter_compose`, `pow_iter`, `pred_pairs`, `sub_iter`).
+- **Trusted:** that `fireC` reads as the C does, that `church_build`
+  builds `enc v`, the printer, and the glue, as for the Scott words.
+
 ## 9. Jets in a run: the run ends where the plain one does
 
 §2's theorems license each fire alone. A run fires many, and the question a

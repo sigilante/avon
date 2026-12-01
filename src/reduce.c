@@ -602,6 +602,50 @@ static int word_fire(R *r, uint32_t id, unsigned op, unsigned k, uint32_t *curp)
     return 1;
 }
 
+/*  A Church numeral operation at the head with its k operands, the
+ *  numerals first, then f and x: 1 fired, the numerals being held (K I, I
+ *  or Church words), the redex root now C v f, v the answer, applied to x;
+ *  0 declined, to run its term, also when the answer's nodes cannot be
+ *  had; -1 SIZE.  The answer's numeral is built
+ *  whole, 2 v nodes, so past WORD_BUILD_MAX the term runs instead, which
+ *  builds it lazily. */
+static int church_fire(R *r, unsigned op, unsigned k, uint32_t *curp) {
+    av_arena *a = r->a;
+    uint32_t m = 0, n;
+    size_t at = 1;
+    if (op != AV_COP_PRED && !av_church(a, sarg(r, r->top - at++), &m)) return 0;
+    if (!av_church(a, sarg(r, r->top - at), &n)) return 0;
+    uint64_t v = 0;
+    switch (op) {
+    case AV_COP_ADD: v = (uint64_t)m + n; break;
+    case AV_COP_MUL: v = (uint64_t)m * n; break;
+    case AV_COP_EXP:
+        v = 1;
+        for (uint32_t i = 0; i < n && v <= AV_WORD_MAX; i++) v *= m;
+        break;
+    case AV_COP_PRED: v = n ? n - 1 : 0; break;
+    case AV_COP_SUB: v = m > n ? m - n : 0; break;
+    default: return 0;
+    }
+    if (v > AV_WORD_MAX || 2 * v + 2 > WORD_BUILD_MAX) return 0;
+    /* the answer's chain is live until it has unfolded, beside what the
+     * unfolding writes; the term builds both lazily.  So, a heuristic, a
+     * chain past a quarter of the node cap declines, and so does one the
+     * arena cannot reserve: the cap is not weighed against the live set,
+     * so a fire can still end in SIZE near the cap where the term would not */
+    if (2 * v + 2 > r->o->max_nodes / 4) return 0;
+    if (!hensure(r, (size_t)(2 * v + 2), curp)) return 0;
+    uint32_t c = church_build(a, (uint32_t)v);       /* church_suc is set: an op is registered */
+    uint32_t f = av_res(a, sarg(r, r->top - (k - 1)));          /* reread */
+    uint32_t cf = c == AV_NONE ? AV_NONE : arena_app_reserved(a, c, f);
+    AV_ALWAYS(cf != AV_NONE, "allocation past what ensure() reserved");
+    if (cf == AV_NONE) return -1;
+    root_set(r, r->top - k, (av_node){ cf, sarg(r, r->top - k) }, curp);
+    r->steps++;
+    r->church_ops++;
+    return 1;
+}
+
 /*  The first m cells of the list word src, rebuilt as list words before
  *  tail, a list held of len tail_n: 3 m reserved nodes, built front to
  *  back, each cell's rest written once the next exists. */
@@ -839,6 +883,9 @@ static void add_counts(R *r, const av_result *x) {
     r->fused += x->fused;
     r->word_ops += x->word_ops;
     r->bit_ops += x->bit_ops;
+    r->church_unfolds += x->church_unfolds;
+    r->church_ops += x->church_ops;
+    r->church_declines += x->church_declines;
     r->fix_calls += x->fix_calls;
     r->joins += x->joins;
     r->p2_calls += x->p2_calls;
@@ -974,6 +1021,7 @@ unsigned case_kind(const av_arena *a, const av_tmpl *T, const uint32_t *args) {
     }
     uint32_t l = a->nodes[h].l;
     if (l >> AV_TAG_SHIFT == AV_JET) {
+        if ((l & AV_JET_CHURCH) == AV_JET_CHURCH) return CJ_NONE;
         if (l & AV_JET_WORD)
             return m == 0 && p == 2 ? (l & AV_JET_LIST ? CJ_LIST : CJ_WORD) : CJ_NONE;
         uint32_t t = a->jets[AV_JET_ID(l)].tmpl;
@@ -1116,6 +1164,44 @@ static inline __attribute__((always_inline)) av_status whnf_share_d(R *r, const 
             if (ls != AV_WHNF) return stop(r, bottom, cur, ls);
             continue;
         }
+        if (av_tag(a, cur) == AV_JET && (av_left(a, cur) & AV_JET_CHURCH) == AV_JET_CHURCH) {
+            /* a Church word: with f and x, C n f x is f (p f x), p its
+             * predecessor, over the redex root---the reduct its term CSUC
+             * p reaches in five contractions, its inner root C n f
+             * written too.  Alone it is a value and a
+             * normal form, as its term S B p is, p being one.  With f
+             * alone the redex root C n f becomes CSUC p f, a fresh copy of
+             * the term applied, which runs: its weak head normal form
+             * S (K f) (p f) is the term's.  The word itself is never
+             * written, so whatever shares it still holds the numeral */
+            if (r->top == bottom) break;
+            if (r->top - bottom < 2) {
+                size_t p = r->top - 1;
+                if (!sprepare(r, D, p, &cur)) return stop(r, bottom, cur, AV_SIZE);
+                if (!hensure(r, 1, &cur)) return stop(r, bottom, cur, AV_SIZE);
+                uint32_t t = reserved_app(a, a->church_suc, word_pred(a, cur));
+                sroot_set(r, D, p, (av_node){ t, ssarg(r, D, p) }, &cur);
+                continue;
+            }
+            /* the term's five contractions write two roots: C n f, which
+             * may be shared, becomes S (K f) (p f), and C n f x becomes
+             * f (p f x), p f one node in both, as they leave the graph */
+            size_t p = r->top - 2;
+            if (!sprepare(r, D, p, &cur)) return stop(r, bottom, cur, AV_SIZE);
+            if (!hensure(r, 4, &cur)) return stop(r, bottom, cur, AV_SIZE);
+            uint32_t f = av_res(a, ssarg(r, D, r->top - 1)), x = ssarg(r, D, p);
+            uint32_t pf = reserved_app(a, word_pred(a, cur), f);
+            uint32_t skf = reserved_app(a, AV_NODE_S, reserved_app(a, AV_NODE_K, f));
+            uint32_t inner = r->stk[r->top - 1];
+            if (!D || SK_KIND(inner) == SK_REAL)
+                arena_set(a, SK_BODY(inner), (av_node){ skf, pf });
+            uint32_t pfx = reserved_app(a, pf, x);
+            if (o->profile) profile_rewrote(o->profile, r->stk[p]);
+            sroot_set(r, D, p, (av_node){ f, pfx }, &cur);
+            r->steps++;
+            r->church_unfolds++;
+            continue;
+        }
         if (av_tag(a, cur) == AV_JET && (av_left(a, cur) & AV_JET_WORD)) {
             /* a word: with its two continuations, W n z s is s (W (n-1)),
              * written over the redex root; short of them, a value---but,
@@ -1249,6 +1335,22 @@ static inline __attribute__((always_inline)) av_status whnf_share_d(R *r, const 
                 AV_ALWAYS(cur != AV_NONE, "allocation past what ensure() reserved");
                 if (cur == AV_NONE) return AV_SIZE;
                 continue;
+            }
+            if (o->church && a->jets[id].church_op) {
+                /* a Church numeral operation: natively on numerals held;
+                 * else its term, which holds no redex, in place */
+                unsigned op = a->jets[id].church_op, k = av_cop_operands(op);
+                if (r->top - bottom >= k) {
+                    if (!sprepare(r, D, r->top - k, &cur)) return stop(r, bottom, cur, AV_SIZE);
+                    int cf = church_fire(r, op, k, &cur);
+                    if (cf < 0) return stop(r, bottom, cur, AV_SIZE);
+                    if (cf > 0) continue;
+                    r->church_declines++;
+                }
+                if (!(av_left(a, cur) & AV_JET_SHARED)) {
+                    cur = av_right(a, cur);
+                    continue;
+                }
             }
             if ((o->nock_dec && a->jets[id].nock_dec) || (o->hoon_dec && a->jets[id].hoon_dec)) {
                 /* a Nock decrement: natively on an argument it answers
@@ -1557,6 +1659,7 @@ av_result av_reduce(av_arena *a, uint32_t t, const av_opts *o) {
                       r.dispatches, r.fused, r.word_ops, r.bit_ops, r.fix_calls, r.joins,
                       r.p2_calls, r.p2_declines, r.p2_unbound, r.deferred, r.list_ops,
                       r.nock_dec_calls, r.nock_dec_declines, r.nock_dec_unbound,
-                      r.hoon_dec_calls, r.hoon_dec_declines, r.hoon_dec_unbound };
+                      r.hoon_dec_calls, r.hoon_dec_declines, r.hoon_dec_unbound,
+                      r.church_unfolds, r.church_ops, r.church_declines };
     return res;
 }

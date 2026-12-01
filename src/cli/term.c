@@ -17,13 +17,13 @@
  *  refuse one the command would ignore. */
 enum {
     O_STRATEGY, O_WHNF, O_BIRDS, O_JETS, O_CTORS, O_NO_JETS, O_PROFILE, O_TEMPLATES, O_DISCOVER,
-    O_DATA, O_FIX, O_MEMORY, O_NO_DEFER, O_P2, O_NOCK_DEC, O_PINS, O_INTERP, O_JET_TABLE, O_PLAN,
+    O_DATA, O_CHURCH, O_FIX, O_MEMORY, O_NO_DEFER, O_P2, O_NOCK_DEC, O_PINS, O_INTERP, O_JET_TABLE, O_PLAN,
     O_STATEMENT, O_JET_FLOOR, O_JET_CHECK, O_FUEL, O_MAX_NODES, O_AGGRESSIVE_HEAP, O_BUDGET, O_ROWS,
     O_CELLS, O_TRACE, O_PASSENGER, O_RECORDS, O_FRAME_DUMP, O_DEFECT, O_DAG, O_FILE, O_COUNT
 };
 static const char *const option_name[O_COUNT] = {
     "--strategy", "--whnf", "--allow-bird-atoms", "--jets", "--ctors", "--no-jets",
-    "--profile", "--templates", "--discover", "--data", "--fix", "--memory", "--no-defer", "--p2",
+    "--profile", "--templates", "--discover", "--data", "--church", "--fix", "--memory", "--no-defer", "--p2",
     "--nock-dec", "--pins", "--interp", "--jet-table", "--plan", "--statement", "--jet-floor", "--jet-check",
     "--fuel", "--max-nodes", "--aggressive-heap", "--budget", "--rows", "--cells", "--trace-frame",
     "--passenger", "--records", "--frame-dump", "--defect", "--dag", "a FILE",
@@ -57,6 +57,7 @@ typedef struct {
     const char *templates;        /* --templates: a directory; "" with --discover;
                                      NULL without either */
     bool        data;             /* --data: data jets */
+    bool        church;           /* --church: Church words and operations */
     bool        fix;              /* --fix: Y unfolded in one step */
     /* the pinned jets' terms, files or NULL: from --pins's file, or
      * --p2 and --nock-dec */
@@ -158,6 +159,7 @@ static bool parse_args(int argc, char **argv, args *g) {
     g->profile = NULL;
     g->templates = NULL;
     g->data = false;
+    g->church = false;
     g->fix = false;
     g->p2 = NULL;
     g->nock_dec = NULL;
@@ -206,6 +208,7 @@ static bool parse_args(int argc, char **argv, args *g) {
         else if (strncmp(s, "--templates=", 12) == 0 && s[12]) g->templates = s + 12;
         else if (strcmp(s, "--discover") == 0)       g->templates = "";
         else if (strcmp(s, "--data") == 0)           g->data = true;
+        else if (strcmp(s, "--church") == 0)         g->church = true;
         else if (strcmp(s, "--fix") == 0)            g->fix = true;
         else if (strcmp(s, "--memory") == 0)         g->fix = g->o.fix_shared = true;
         else if (strcmp(s, "--no-defer") == 0)       g->o.no_defer = true;
@@ -293,7 +296,7 @@ static bool parse_args(int argc, char **argv, args *g) {
  *  only the statement, the jet table and a witness. */
 static bool options_fit(const args *g, const char *cmd) {
     const uint64_t frames = OPT(O_PASSENGER) | OPT(O_RECORDS) | OPT(O_FRAME_DUMP) | OPT(O_DEFECT);
-    const uint64_t untraced = OPT(O_TEMPLATES) | OPT(O_DISCOVER) | OPT(O_DATA) | OPT(O_FIX) | OPT(O_MEMORY) |
+    const uint64_t untraced = OPT(O_TEMPLATES) | OPT(O_DISCOVER) | OPT(O_DATA) | OPT(O_CHURCH) | OPT(O_FIX) | OPT(O_MEMORY) |
                               OPT(O_NO_DEFER) | OPT(O_P2) | OPT(O_NOCK_DEC) | OPT(O_PINS) | OPT(O_PROFILE) | OPT(O_JETS) |
                               OPT(O_CTORS) | OPT(O_INTERP) |
                               OPT(O_JET_FLOOR) | OPT(O_JET_CHECK) | OPT(O_BUDGET) |
@@ -597,6 +600,16 @@ static int run_one(const args *g, const char *src, size_t len, char sep) {
         av_arena_free(a);
         return 1;
     }
+    if (g->church && g->o.strategy != AV_SHARE) {
+        fprintf(stderr, "avon: --church runs in share mode only; copy mode keeps its counts\n");
+        av_arena_free(a);
+        return 1;
+    }
+    if (g->church && g->templates) {
+        fprintf(stderr, "avon: --church does not yet combine with --templates or --discover\n");
+        av_arena_free(a);
+        return 1;
+    }
     if (g->fix && !g->templates) {
         fprintf(stderr, "avon: %s needs --templates=DIR or --discover: Y is registered with them\n",
                 g->o.fix_shared ? "--memory" : "--fix");
@@ -648,6 +661,16 @@ static int run_one(const args *g, const char *src, size_t len, char sep) {
         fprintf(stderr, "avon: out of memory\n");
         t = AV_NONE;
     }
+    long cwords = 0, cops = 0;
+    if (t != AV_NONE && g->church) {
+        const char *cerr = NULL;
+        if (!av_church_on(a, &cerr)) {
+            fprintf(stderr, "avon: --church: %s\n", cerr);
+            t = AV_NONE;
+        } else if ((t = av_church_bind(a, t, &cwords, &cops)) == AV_NONE) {
+            fprintf(stderr, "avon: out of memory\n");
+        }
+    }
     if (t == AV_NONE) {
         av_arena_free(a);
         return 1;
@@ -655,6 +678,7 @@ static int run_one(const args *g, const char *src, size_t len, char sep) {
     av_opts o = g->o;
     o.templates = g->templates != NULL;
     o.data = g->data;
+    o.church = g->church;
     o.fix = g->fix;
     o.p2 = g->p2 != NULL;
     o.nock_dec = g->nock_dec != NULL;
@@ -686,6 +710,11 @@ static int run_one(const args *g, const char *src, size_t len, char sep) {
                 "%llu instantiations among the contractions\n", tc[0], tc[1], tc[2], tc[3],
                 (unsigned long long)r.tmpl_calls);
     if (g->data) report_data(wc, &r);
+    if (g->church)
+        fprintf(stderr, "church: %ld numerals made Church words, %ld operation sites; "
+                "%llu unfoldings and %llu operations among the contractions, %llu declined\n",
+                cwords, cops, (unsigned long long)r.church_unfolds,
+                (unsigned long long)r.church_ops, (unsigned long long)r.church_declines);
     if (g->fix) report_fix(&r);
     /* a pinned jet's line where its term occurs; one line if none does */
     bool p2_seen = g->p2 && (p2kept || r.p2_calls || r.p2_declines || r.p2_unbound);

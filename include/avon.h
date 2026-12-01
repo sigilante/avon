@@ -46,6 +46,13 @@ typedef struct { uint32_t l, r; } av_node;
 //  right child.  Its id field holds n.
 #define AV_JET_LIST   (1u << 27)
 #define AV_WORD_MAX   (AV_JET_LIST - 1u)
+//  A Church word is a word flagged AV_JET_SHARED too, a flag no other word
+//  carries: C n, a Church numeral n >= 1 spelled CSUC p and held as a
+//  number, its term CSUC p, p a Church word, I (1) or K I (0), where CSUC is
+//  S (S (K S) K), so the predecessor is always its term's right child
+//  (church.c).  aviary spells 1 as the bare I, never a word.  Its id field
+//  holds n.
+#define AV_JET_CHURCH (AV_JET_WORD | AV_JET_SHARED)
 
 //  The most arguments a jet or template takes: 64, the width of the
 //  template loader's marker sets.  SKIlark's words are constructors of a
@@ -132,6 +139,8 @@ typedef struct {
                                    abs, TS TK TI TV TA, Ap, Zero Suc; 0 none */
     uint32_t   word_suc;        /* words' successor term, a root;
                                    0 while words are off                  */
+    uint32_t   church_suc;      /* Church words' successor S (S (K S) K),
+                                   a root; 0 while Church words are off  */
     uint32_t   word_cons;       /* list words' cell constructor, a root;
                                    0 while words are off                  */
     bool       fix_on;          /* Y unfolds in one step: the next
@@ -180,7 +189,22 @@ static inline uint32_t av_res(const av_arena *a, uint32_t i) {
 
 /*  A word, and its value; a numeral held natively: K is 0. */
 static inline bool av_is_word(const av_arena *a, uint32_t i) {
-    return av_tag(a, i) == AV_JET && (a->nodes[i].l & (AV_JET_WORD | AV_JET_LIST)) == AV_JET_WORD;
+    return av_tag(a, i) == AV_JET &&
+           (a->nodes[i].l & (AV_JET_CHURCH | AV_JET_LIST)) == AV_JET_WORD;
+}
+/*  A Church word, and its value; a Church numeral held natively: K I is
+ *  0 and I is 1, as aviary's bracket abstraction writes them. */
+static inline bool av_is_church(const av_arena *a, uint32_t i) {
+    return av_tag(a, i) == AV_JET &&
+           (a->nodes[i].l & (AV_JET_CHURCH | AV_JET_LIST)) == AV_JET_CHURCH;
+}
+static inline bool av_church(const av_arena *a, uint32_t i, uint32_t *n) {
+    i = av_res(a, i);
+    if (i == AV_NODE_I) { *n = 1; return true; }
+    if (av_is_church(a, i)) { *n = a->nodes[i].l & AV_WORD_MAX; return true; }
+    if (a->nodes[i].l >> AV_TAG_SHIFT == AV_APP && av_res(a, a->nodes[i].l & AV_PAYLOAD) == AV_NODE_K &&
+        av_res(a, a->nodes[i].r) == AV_NODE_I) { *n = 0; return true; }
+    return false;
 }
 /*  A list word, and its length; a list held whole: K is the empty one. */
 static inline bool av_is_list(const av_arena *a, uint32_t i) {
@@ -387,6 +411,10 @@ typedef struct {
     bool        data;           /* share mode: data jets, numeral
                                    operations on words and constructor
                                    dispatch; copy mode ignores it         */
+    bool        church;         /* share mode: Church numerals' operations
+                                   on Church words (church.c); copy mode
+                                   ignores it, and avon's --church refuses
+                                   copy mode                              */
     bool        fix;            /* share mode: Y g unfolds to g (Y g) in
                                    one step; copy mode ignores it */
     bool        fix_shared;     /* with fix: every unfolding of a g passes
@@ -468,6 +496,16 @@ typedef struct {
                                      of its term                          */
     uint64_t  hoon_dec_unbound;   /* jet nodes whose term was not its at
                                      a fire or a decline                  */
+    uint64_t  church_unfolds;  /* Church words unfolded, C n f x to
+                                  f (C (n-1) f x), one step each, among
+                                  steps                                   */
+    uint64_t  church_ops;   /* Church numeral operations run on Church
+                               words, one step each, among steps          */
+    uint64_t  church_declines;  /* operations with every operand that met
+                                   a numeral not held, or a result past
+                                   the build bound, and ran their term;
+                                   MUL is B and EXP is T, so ordinary uses
+                                   of B and T count here                  */
 } av_result;
 
 av_opts   av_opts_default(void);
@@ -941,6 +979,8 @@ typedef struct av_jet {
     bool      unquote;          /* the unquoter, UQ: install              */
     bool      compiler;         /* the compiler's abstraction             */
     uint32_t  tmpl;             /* 1 + its template in a->tmpls, or 0     */
+    uint8_t   church_op;        /* a Church numeral operation: an
+                                   AV_COP_*, or 0 (church.c)              */
     uint8_t   word_op;          /* a numeral operation on words:
                                    an AV_WOP_*, or 0                      */
     bool      fix;              /* Curry's Y: Y g unfolds to g (Y g)      */
@@ -1204,6 +1244,27 @@ void av_fix_on(av_arena *a);
 /*  Words made, numerals and lists, or -1; *lists, if given, the lists. */
 long av_words_scan(av_arena *a, uint32_t t, long *lists);
 bool av_words_mark(av_arena *a);
+
+/*  ------------------------------------------------------- Church numerals
+ *
+ *  Church numerals held as numbers, for clients that are not Scott-encoded
+ *  (church.c, DESIGN.md §6.16).  av_church_on registers the operations,
+ *  aviary's bracket abstractions of ADD, MUL, EXP, PRED and SUB, each
+ *  pinned node for node and checked by running on small numerals.
+ *  av_church_bind then wraps their occurrences in t as jet nodes and turns
+ *  t's closed Church numerals into Church words, in place, returning the
+ *  new root.  In share mode a Church word applied to f and x unfolds in one
+ *  step to f (C (n-1) f x), its term's own reduct; with av_opts.church an
+ *  operation with every operand fires when its numerals are held.
+ */
+enum { AV_COP_ADD = 1, AV_COP_MUL, AV_COP_EXP, AV_COP_PRED, AV_COP_SUB };
+#define AV_COP_COUNT (AV_COP_SUB + 1)
+static inline unsigned av_cop_operands(unsigned op) {
+    return op == AV_COP_PRED ? 3u : 4u;     /* the numerals, then f and x */
+}
+const char *av_church_pinned(unsigned op);
+bool     av_church_on(av_arena *a, const char **err);
+uint32_t av_church_bind(av_arena *a, uint32_t t, long *words, long *ops);
 
 /*  ------------------------------------------------------------ jet stats
  *

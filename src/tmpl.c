@@ -1029,6 +1029,7 @@ fail:
 
 bool av_templates_bind(av_arena *a, av_tmplset *ts, uint32_t t) {
     if (a->collections != ts->collections) return false;   /* the table moved */
+    if (a->church_suc) return false;        /* Church words do not yet combine */
     nmap seen = { 0 };
     size_t cap = 256, top = 0;
     uint32_t *todo = malloc(cap * sizeof *todo);
@@ -1039,7 +1040,7 @@ bool av_templates_bind(av_arena *a, av_tmplset *ts, uint32_t t) {
         uint64_t v;
         if (nmap_get(&seen, x, &v)) continue;
         if (!(ok = nmap_put(&seen, x, 1))) break;
-        if (av_is_word(a, x)) continue;
+        if (av_is_word(a, x) || av_is_church(a, x)) continue;
         if (av_is_list(a, x)) x = av_res(a, av_right(a, x));   /* a list word: its cells */
         if (av_tag(a, x) == AV_JET) {
             uint32_t id = AV_JET_ID(av_left(a, x));
