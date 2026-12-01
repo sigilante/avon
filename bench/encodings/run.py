@@ -1,8 +1,9 @@
 """Run the paired encoding benchmark (docs/BENCHMARK.md, "Church and Scott").
 
-    python3 bench/encodings/run.py OUTDIR [AVON]
+    python3 bench/encodings/run.py OUTDIR [AVON [PROGRAM...]]
 
-OUTDIR is what programs.py wrote; AVON the binary (default build/avon).
+OUTDIR is what programs.py wrote; AVON the binary (default build/avon);
+PROGRAMs, if given, the only programs run (results.tsv then holds those).
 Every program runs in share mode under each tier its encoding has:
 
     church   plain, --discover, --church, --discover --church
@@ -59,10 +60,11 @@ def tiers(name: str) -> list[tuple[str, str, list[str], pathlib.Path]]:
 
 
 def numeral(nf: str) -> int | None:
-    s = nf.replace("(", " ").replace(")", " ").split()
-    if not s or s[-1] != "x" or any(t != "f" for t in s[:-1]):
-        return None
-    return len(s) - 1
+    """n when nf is exactly f (f (... (f x))), as avon prints f applied n
+    times to x."""
+    n = nf.count("f")
+    want = "x" if n == 0 else "f (" * (n - 1) + "f x" + ")" * (n - 1)
+    return n if nf == want else None
 
 
 def rss_mb(pid: int) -> int:
@@ -110,7 +112,10 @@ def once(opts: list[str], path: pathlib.Path):
 def main() -> int:
     expect = dict(line.split("\t") for line in (OUT / "expect.tsv").read_text().split("\n") if line)
     rows, bad, killed = [], 0, 0
+    only = set(sys.argv[3:])
     for name, want in expect.items():
+        if only and name not in only:
+            continue
         for enc, tier, opts, path in tiers(name):
             best, last = None, None
             for _ in range(REPS):

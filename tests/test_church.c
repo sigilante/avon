@@ -476,6 +476,24 @@ TEST(a_fire_that_would_crowd_the_node_cap_declines_under_templates) {
     CHECK_EQ(r.status, AV_NORMAL);
     CHECK_EQ(r.church_ops, 0);
     CHECK(r.church_declines >= 1);
+    /* a declining operation instantiates its template, as a run without
+     * Church words does: the same steps and the same instantiations */
+    av_arena *a2 = av_arena_new(1u << 14);
+    REQUIRE(a2);
+    uint32_t t2 = av_parse(a2, src, strlen(src), &pe);
+    av_tmplset *ts2 = av_templates_discover(a2, t2, 2, &err);
+    REQUIRE(ts2);
+    t2 = av_jets_match(a2, t2);
+    REQUIRE(t2 != AV_NONE && av_templates_bind(a2, ts2, t2));
+    av_templates_free(ts2);
+    o.church = false;
+    av_root_push(a2, &t2);
+    av_result r2 = av_reduce(a2, t2, &o);
+    av_root_pop(a2);
+    CHECK_EQ(r2.status, AV_NORMAL);
+    CHECK_EQ(r.steps, r2.steps);
+    CHECK_EQ(r.tmpl_calls, r2.tmpl_calls);
+    av_arena_free(a2);
     av_arena_free(a);
     free(c);
     free(src);

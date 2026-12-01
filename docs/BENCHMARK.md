@@ -1119,20 +1119,33 @@ step counts can, with `reduce` and `--interp`.
 - *Runs.* Every run is share mode, read back as `f` applied to `x`, and
   capped at `--max-nodes=200000000`, with a kill above 3.5 GB. Time is
   user CPU, best of three.
+- *Two ways of writing a loop.* FACT and the lists come twice. The
+  recursive pairs count down with a predecessor at every step, which costs
+  Church a pass through pairs each time. The iter pairs iterate a numeral,
+  stepping a pair `(k, acc)` n times and counting up, as Church programs
+  are usually written. The Scott side runs the same iteration.
 - *Files.* `programs.py` writes the terms, `run.py` runs them, and
-  `results.tsv` holds all 72 runs. All 72 read back the expected answer,
-  and none was killed.
+  `results.tsv` holds all 99 runs. All read back the expected answer, and
+  none was killed. The 27 iter runs were checked against the exact printed
+  numeral; the first 72 were checked with the earlier, token-only check.
 
 | program | answer | Church, best | Scott, best | faster |
 |---|---:|---:|---:|---|
 | ADD 5000 5000 | 10,000 | <0.01 s | 0.01 s (templates) | tie |
 | MUL 300 300 | 90,000 | <0.01 s | 0.01 s (templates, `--data`) | tie |
 | SUB 3000 1000 | 2,000 | <0.01 s (`--church`) | <0.01 s | tie |
-| FACT 8 | 40,320 | 0.11 s (`--discover`) | 0.01 s (templates, `--data`) | Scott, about 11× |
+| FACT 8, recursive | 40,320 | 0.11 s (`--discover`) | 0.01 s (templates, `--data`) | Scott, about 11× |
 | FIB 22 | 17,711 | 1.51 s (`--discover`) | 0.01 s (templates) | Scott, about 150× |
-| ACK 3 5 | 253 | 10.06 s (`--discover`) | <0.01 s | Scott, at least 1,000× |
-| sum of 1..1000 | 500,500 | 11.26 s (`--discover`) | 0.11 s (templates, `--data`) | Scott, about 100× |
-| item 300 of 1..600 | 301 | 0.82 s (`--discover`) | <0.01 s | Scott, at least 80× |
+| ACK 3 5 | 253 | 10.06 s (`--discover`)¹ | <0.01 s | Scott, at least 250×¹ |
+| sum of 1..1000, recursive | 500,500 | 11.26 s (`--discover`) | 0.11 s (templates, `--data`) | Scott, about 100× |
+| item 300 of 1..600, recursive | 301 | 0.82 s (`--discover`) | <0.01 s | Scott, at least 80× |
+| FACT 8, iter | 40,320 | <0.01 s, 178,985 steps (`--discover`) | 0.01 s, 775,670 steps (templates, `--data`) | tie |
+| sum of 1..1000, iter | 500,500 | 0.05 s (plain) | 0.12 s (templates, `--data`) | Church, about 2.4× |
+| item 300 of 600..1, iter | 300 | 0.02 s (`--discover`) | <0.01 s | Scott, at least 2× |
+
+¹ ACK binds its predecessor once (`ACK1`). The version that took it twice
+ran in 2.51 s under `--discover` (commit `ccff1ac`'s results), so the bound
+is at least 250×, not the 1,000× the shared version alone gives.
 
 Scott's best times are at or below the timer's 10 ms resolution, so every
 ratio is a lower bound or near one.
@@ -1141,12 +1154,19 @@ ratio is a lower bound or near one.
   `--church` for Church, templates with `--data` for Scott. Without them,
   Scott's unary MUL took 4.43 s and Church's SUB, which takes a
   predecessor through pairs per unit, 0.33 s.
-- **Scott wins everything that computes.** FIB, ACK and indexing take a
-  predecessor or a tail per step: a case for Scott, a pass over the value
-  through pairs for Church. The list sum is a fold, which a Church list is,
-  but building the list counts down with a Church predecessor at every
-  element, and that dominates. FACT is close: Church's MUL composes
-  cheaply, but its loop counts down by predecessor too.
+- **Scott wins where the algorithm takes a predecessor or a tail at every
+  step.** For Scott that is a case; for Church it is a pass over the value
+  through pairs. FIB and ACK need a predecessor per call, and indexing a
+  tail per element: Scott leads by two orders of magnitude or more.
+- **Written as numeral iteration, Church ties or wins.** Iterating FACT's
+  loop, Church takes 179,000 steps to Scott's 776,000, both under 10 ms.
+  Building the list by iteration and folding it, Church is about 2.4×
+  faster. Indexing still takes a Church tail per element, so Scott still
+  leads there, but by 2× or more rather than 80×.
+- **So the recursive rows say more about the programs than the encodings.**
+  The recursive FACT and the recursive list builder count down with a
+  Church predecessor at every step, which is how they lose by 11× and
+  100×. The Witchhunter's review caught this; the iter pairs answer it.
 - **An earlier version of this table was wrong.** It wrote the Scott side
   with `natAdd h (suml t)` and `natMul n (fact m)`, which put the large
   value where skijack's operations recurse. That made Church look 46×

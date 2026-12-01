@@ -15,6 +15,11 @@ operations (words.tsv) and main.txt, the program's toF applied to f and x.
 Both read back as f applied to x as many times as the answer, which
 OUTDIR/expect.tsv records, computed here in Python.
 
+The iter pairs write FACT and the list's construction by iterating a
+numeral, as Church programs usually are, and the Scott side runs the same
+iteration (itern); the recursive pairs count down with a predecessor at
+every step, which costs Church a pass through pairs each time.
+
 Each pair destructures in its encoding's own way: a Church program takes a
 numeral's predecessor and a list's tail through pairs, as Church encoding
 must, and a Scott program by a case.  Each takes a predecessor once and
@@ -73,6 +78,10 @@ HEADL l -> l HEADK C0
 TSTEP h p -> CPAIR (CSND p) (LCONS h (CSND p))
 TAILL l -> CFST (l TSTEP (CPAIR LNIL LNIL))
 NTHL k l -> HEADL (k TAILL l)
+FSTEPI p -> CPAIR (SUCC (CFST p)) (MUL (SUCC (CFST p)) (CSND p))
+FACTI n -> CSND (n FSTEPI (CPAIR C0 C1))
+USTEP p -> CPAIR (SUCC (CFST p)) (LCONS (SUCC (CFST p)) (CSND p))
+UPTOI k -> CSND (k USTEP (CPAIR C0 LNIL))
 """
 
 SCOTT_PRELUDE = """
@@ -87,6 +96,13 @@ suml l = l |> { Nil Zero ; Cons h t natAdd (suml t) h }
 headl l = l |> { Nil Zero ; Cons h t h }
 taill l = l |> { Nil Nil ; Cons h t t }
 nthl k l = k |> { Zero headl l ; Suc j nthl j (taill l) }
+pn === P nat nat
+pl === Q nat list
+itern n f x = n |> { Zero x ; Suc m f (itern m f x) }
+fstepi p = p |> { P k acc P (Suc k) (natMul acc (Suc k)) }
+facti n = itern n fstepi (P Zero (Suc Zero)) |> { P k acc acc }
+ustep p = p |> { Q j l Q (Suc j) (Cons (Suc j) l) }
+uptoi k = itern k ustep (Q Zero Nil) |> { Q j l l }
 """
 
 
@@ -118,6 +134,12 @@ PROGRAMS = {
     "ack":  ("Y ACKF {3} {5}", "ack {3} {5}", ack(3, 5)),
     "sum":  ("SUML (Y UPTOF {1000} LNIL)", "suml (upto {1000} Nil)", 1000 * 1001 // 2),
     "nth":  ("NTHL {300} (Y UPTOF {600} LNIL)", "nthl {300} (upto {600} Nil)", 301),
+    # the same three by iterating a numeral, as Church programs usually are
+    # written: a pair (k, acc) stepped n times, counting up; the list is
+    # built by consing k + 1 onto the front, so it runs 600 .. 1
+    "fact.iter": ("FACTI {8}", "facti {8}", fact(8)),
+    "sum.iter":  ("SUML (UPTOI {1000})", "suml (uptoi {1000})", 1000 * 1001 // 2),
+    "nth.iter":  ("NTHL {300} (UPTOI {600})", "nthl {300} (uptoi {600})", 300),
 }
 
 
