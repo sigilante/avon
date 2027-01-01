@@ -44,25 +44,25 @@ Pure Combinator Calculus in Which Every Acceleration Carries a Licence}
 
 \begin{abstract}
 Avon is a C runtime for the pure \SKI{} combinator calculus.  One term runs
-three ways: in copy mode, which reproduces the contraction counts published
-for a 618-atom self-interpreter (340, 91{,}556 and 504{,}930); in share mode,
-graph reduction with update in place; and in witness mode, which writes the
-tables a zero-knowledge proof system accepts.  Every acceleration carries a
-licence: a theorem, a check at load, or a construction exact by design, and
-none rests on a benchmark alone.  Lean proofs over the lean-ski development
-cover the terms of fifteen word operations and five Church numeral
-operations, Lean models of the C that replaces them and of the template check
-and instance, the one-step unfolding of $Y$ up to conversion, fuel adequacy
-for the exact self-interpreter term, and the composition of jets in a run.
-The reducer and its glue are tested, not proved.  An interpreter jet with
-exact fuel takes the self-interpreter's run on its own encoding from
-504{,}930 contractions to 342.  A self-hosting front end compiles its own
-source in 21.2 million steps with templates, against 307.0 million as plain
-\SKI{}.  Templates recovered from a term that no compiler annotated take a
-corpus of 43 runs from 640{,}853 steps to 145{,}620; the compiler's own take
-it to 63{,}774.  Six million differential runs against the reference reducer
-found no mismatch.  On five ported Reduceron benchmarks Avon takes 2.08 times
-the Reduceron's published time by geometric mean.
+three ways: copy mode reproduces the contraction counts published for a
+618-atom self-interpreter, share mode is graph reduction with update in
+place, and witness mode writes tables for a zero-knowledge proof system.
+Each acceleration carries a stated licence: a theorem, a load-time check, a
+construction argued exact, or, in share mode only, admission by
+differential testing.  Lean proofs over lean-ski cover the terms of fifteen
+word and five Church-numeral operations, models of their C and of the
+template check, $Y$'s one-step unfolding up to conversion, and fuel
+adequacy for the exact self-interpreter term.  The reducer and its glue are
+tested, not proved.  An interpreter jet with exact fuel takes the
+self-interpreter's run on its own encoding from 504{,}930 contractions to
+342, and to 4.8 times less wall clock in one unrepeatable measurement.
+SKIjack's self-hosted front end compiles itself in 0.97~s with templates,
+against 4.38~s as plain \SKI{}.  Templates recovered from an unannotated
+term cut a 43-run corpus from 640{,}853 steps to 145{,}620 (the compiler's
+own: 63{,}774); on the one timed run, discovery took 1.93~s against plain
+\SKI{}'s 0.04~s.  In copy mode, six million differential runs against the
+reference reducer found no mismatch.  On five ported Reduceron benchmarks
+Avon takes 2.08 times the published time by geometric mean.
 \end{abstract}
 
 \maketitle
@@ -87,13 +87,13 @@ self-compiling front end, whose plain \SKI{} run takes hundreds of millions
 of contractions.  And it must emit witnesses that a proof system accepts,
 whose machine shares no work and collects no garbage.
 
-Avon meets all three by letting every acceleration carry a licence.  A
-licence is the argument that the fast path agrees with the term it replaces:
-a theorem, a check made when the term is loaded, or a construction that is
-exact by design.  A benchmark alone is never a licence.  One term can then
-run conformant to the published counts, run fast, or run as a proved
-witness, and no mode depends on a trusted native routine that another mode
-cannot check.
+Avon meets all three by letting every acceleration carry a stated licence.
+A licence is the argument that the fast path agrees with the term it
+replaces: a theorem, a check made when the term is loaded, a construction
+argued exact, or, in share mode only, admission by differential testing.
+Table~\ref{tab:licences} says which licence each acceleration has.  One
+term can then run conformant to the published counts, run fast, or run as
+a proved witness.
 
 The reduction machinery is inherited, and we claim none of it.  Graph
 reduction with sharing and update in place is Turner's \citep{Turner1979}.  A
@@ -110,8 +110,10 @@ technology rebuilt in C'' \citep[DESIGN \S0]{Avon}.
 \item The host the SKIjack paper assumes, built: one machine with copy,
   share and witness strategies under a stated conformance contract
   (\S\ref{sec:machine}).
-\item A licence discipline for acceleration, carried through residual jets,
-  self-checking templates, data jets, the case join and the one-step $Y$,
+\item A licence discipline for acceleration, in which each acceleration's
+  licence is stated and testing is named as testing, carried through
+  residual jets, self-checking templates, data jets, the case join and the
+  one-step $Y$,
   with Lean proofs against lean-ski: the word operations' terms, Lean models
   of their C and of the template check and instance, \cmd{\dd{}fix} up to
   conversion, the interpreter jet's \texttt{whnfF}, and jets composed in a
@@ -120,9 +122,10 @@ technology rebuilt in C'' \citep[DESIGN \S0]{Avon}.
   front end itself, and discovery in a term no compiler annotated
   (\S\ref{sec:producers}).
 \item The interpreter jet with exact fuel, which collapses the tower of
-  \citet{Davis2027}: its run T2 falls from 504{,}930 contractions to 342
-  (\S\ref{sec:interp}).
-\item Measurements: conformance at scale, a self-hosting front end, a
+  \citet{Davis2027} by one level: its run T2 falls from 504{,}930
+  contractions to 342 (\S\ref{sec:interp}).
+\item Measurements: conformance at scale, what it costs the runtime to run
+  SKIjack's self-hosted front ends, a
   comparison with the Reduceron, the anatomy of template instances, and what
   the levers of subject knowledge analysis are worth on \SKI{}
   (\S\ref{sec:eval}).
@@ -134,7 +137,10 @@ do step and fuel adequacy for \texttt{whnfF} (its step-adequacy lemma and fuel-a
 in the manuscript, labelled \texttt{lem:step} and \texttt{thm:fuel});
 this paper claims their mechanization for the exact term.  Nock
 virtualization through \texttt{+mock} is described by \citet{Davis2025}.  The placement
-of quotation and reading is the SKIjack paper's \citep{DavisSKIjack}.
+of quotation and reading is the SKIjack paper's \citep{DavisSKIjack}, and so
+are the two self-hosted front ends, their hash-for-hash fixed points and
+the templates the second front end emits for itself; this paper reports
+only what it costs the runtime to run them.
 Function recovery and the indirect call are Afonin's subject knowledge
 analysis \citep{Afonin2026a,Afonin2026b}.  Turing's $\Theta$, the
 quasi-leftmost-reduction theorem, extensional equality and Curry's
@@ -146,13 +152,15 @@ the subject of the companion paper \citep{PaperA}.
 Four kinds of evidence appear below, and we keep them apart.  A statement is
 \emph{proved} when Lean's kernel checks it against lean-ski's semantics of
 terms.  It is \emph{proved of a model} when the theorem is about a Lean
-function written to mirror a piece of C, which a person reads against the C.
+function that the repository says mirrors a piece of C; that it does is the
+repository's claim, which we did not check (\S\ref{sec:verification}).
 It is \emph{tested} when a check in the repository exercises it.  It is
 \emph{argued on paper} when neither Lean nor a test carries it.
 \S\ref{sec:verification} maps each claim to its file and theorem, and
 \S\ref{sec:limits} lists what is trusted and what is not built.  Every
 figure is taken from the repository's documents at commit
-\texttt{\avoncommit}, with the commit and command those documents give.
+\texttt{\avoncommit}, with the commit, branch or date its document names,
+where it names one.
 
 \section{Background}\label{sec:background}
 
@@ -257,8 +265,11 @@ collection, no update in place, and an argument stack held in the heap.  It
 emits the rows and the memory table that lean-ski's circuit proves.  On the
 43 corpus targets that reach weak head normal form, every witness contracts
 exactly as often as copy mode, and Avon's tables are byte-identical to those
-of lean-ski's own prover, \texttt{ski-air}, which proves and verifies all 43
-(\cmd{make witness-check}).  On 300{,}000 random terms the witness halts on
+of lean-ski's own prover, \texttt{ski-air}, which proved and verified all 43
+(\cmd{make witness-check}, recorded at lean-ski \texttt{0da9554}).  At the
+current pin the repository's worklist records less: on the author's machine
+the check verified every target up to the tower's T1, whose proof needs
+more than 4~GB, and the rest is left to the weekly job.  On 300{,}000 random terms the witness halts on
 copy mode's term after copy mode's count.  The circuit, its soundness and
 its zero knowledge are the companion paper's subject \citep{PaperA}; this
 paper uses witness mode only as the third party to the conformance
@@ -305,8 +316,10 @@ wall clock, node counts & reported, never asserted \\
 
 \subsection{The wire format and snapshots}
 Terms are exchanged as a container that holds an atom-name table and a
-bitstring: $S$ is \texttt{00}, $K$ is \texttt{01}, application is
-\texttt{11}, and \texttt{10} introduces $I$ or an atom.  Encoding
+bitstring.  The bitstring is Tromp's encoding \citep{Tromp2006} with a third
+leaf code, as the design note credits it: $S$ is \texttt{00}, $K$ is
+\texttt{01}, application is \texttt{11}, and \texttt{10} introduces $I$ or
+an atom.  Encoding
 (\texttt{jam}) is canonical, and decoding (\texttt{cue}) refuses every
 container that \texttt{jam} would not have written, so $\texttt{cue}(x)=t$
 implies $\texttt{jam}(t)=x$.  Both directions round-trip all 283 distinct
@@ -324,11 +337,13 @@ jet node (\cmd{tests/test\_snap.c}).
 \section{Licensed acceleration}\label{sec:licence}
 
 \subsection{The rule}
-An acceleration is admitted only with a licence.  The licence may be a
-theorem about the term the native code stands for, a check the runtime makes
-when it loads the term, or a construction that changes no count and no
-state by design.  Table~\ref{tab:licences} lists each acceleration with its
-licence.  In share mode, admission by testing has three parts
+An acceleration is admitted only with a stated licence.  The licence may be
+a theorem about the term the native code stands for, a check the runtime
+makes when it loads the term, a construction argued to change no count and
+no state, or, in share mode only, admission by differential testing.
+Table~\ref{tab:licences} says which licence each acceleration has; where
+a row says only that something is tested, testing is its whole licence.
+In share mode, admission by testing has three parts
 \citep[DESIGN \S6.6]{Avon}: probes on fresh markers; a differential,
 \cmd{\dd{}jet-check=N}, which runs the unjetted term beside every $N$-th fire
 and compares the states as graphs; and the corpus, run with jets on and off.
@@ -338,8 +353,9 @@ is the companion paper's subject.
 \begin{table}[htb]
 \centering
 \caption{Accelerations and their licences.  ``Model'' means a theorem about
-a Lean function that mirrors the C (\S\ref{sec:lean}).  Copy mode admits
-only the first row; witness mode admits none of the share-mode rows.}\label{tab:licences}
+a Lean function the repository presents as mirroring the C
+(\S\ref{sec:lean}).  Copy mode admits
+only residual and constructor jets; witness mode admits none of the share-mode rows.}\label{tab:licences}
 \small
 \begin{tabular}{@{}p{0.21\textwidth}p{0.17\textwidth}p{0.53\textwidth}@{}}
 \toprule
@@ -366,6 +382,12 @@ Poseidon2 & \cmd{\dd{}p2} & lean-ski's \lean{P\_specN}; the C printed from a
   proved program (\lean{permuteC}) \\
 interpreter jet & \cmd{\dd{}interp} & fuel adequacy for \texttt{whnfF}
   (\lean{whnfF\_adequate}); four other cores tested \\
+constructor jets & \cmd{\dd{}ctors} & a constructor is recognized by running
+  it on fresh atoms; its fire is its residual, so as residual jets \\
+pinned Nock decrement & \cmd{\dd{}pins} & a theorem in another repository,
+  not examined here; the term pinned by its full digest \\
+native scry lookup & with \cmd{\dd{}interp} & checked against the program's
+  resolver term on first use; tested \\
 compiler jet, unquoter & & pinned terms; differential against the term \\
 \bottomrule
 \end{tabular}
@@ -447,7 +469,9 @@ the fire leaves the operation applied to what it has reached, a term
 convertible with the redex.
 
 A client that encodes numerals as Church numerals gets the same treatment
-under \cmd{\dd{}church}, added on 2026-12-01:
+under \cmd{\dd{}church}, added on 2026-12-01; the design note records that
+holding Church numerals as numbers was decided after reading the design of
+SKEW, in Urbit's repository.  There are
 five operations, ADD, MUL, EXP, PRED and SUB, pinned as
 aviary's bracket abstraction spells them.  MUL's term is $B$ and EXP's is
 $S\,(K\,(S\,I))\,K$, so they fire wherever those terms meet two held
@@ -465,8 +489,9 @@ only when the fuel covers both, so every count and every state a run can
 stop in is unchanged.
 
 \subsection{$Y$ in one step}
-SKIjack ties every recursion with Curry's
-$Y = S\,(K\,(S\,I\,I))\,(S\,(S\,(K\,S)\,K)\,(K\,(S\,I\,I)))$, and each
+SKIjack ties every recursion with Curry's fixed-point combinator,
+\[ Y = S\,(K\,(S\,I\,I))\,(S\,(S\,(K\,S)\,K)\,(K\,(S\,I\,I))), \]
+and each
 recursive call re-derives $Y$'s unfolding in five or six contractions.  With
 \cmd{\dd{}fix}, share mode rewrites $Y\,g$ to $g\,(Y\,g)$ in one step and one
 node.  The rewrite is a conversion, not a reduction: $Y\,g$ and $g\,(Y\,g)$
@@ -525,17 +550,24 @@ pinned term, reads operands out of nodes, applies the bounds and writes the
 result back, applies the C faithfully.
 
 The first is proved, against lean-ski's semantics, and Lean's kernel checks
-it.  The second is proved of Lean models of the C, which are read against
-the C by inspection; for the template loader a replay also compares the
-model's counts with the loader's, and only Poseidon2's C is printed from
-Lean.  The third is tested.  A theorem here licenses a value, not a count:
-every jet below skips contractions.
+it.  The second is proved of Lean models of the C.  The repository says
+its authors read each model against the C by inspection
+(\texttt{LEAN-JETS.md}); we did not read the C sources, so wherever this
+paper says a model mirrors the C, that is the repository's claim and not
+something checked here.  For the template loader a replay also compares
+the model's counts with the loader's, and only Poseidon2's C is printed
+from Lean.  The third is tested.  A theorem here licenses a value, not a
+count: every jet below skips contractions.
 
-Each check script requires the printed theorems to depend on no axiom
+Each check script requires the theorems it prints to depend on no axiom
 beyond \texttt{propext} and \texttt{Quot.sound}, except the script for
 \texttt{lean/Fix.lean}, which also admits \texttt{Classical.choice}.  We
 did not run the scripts, so we do not say which of that file's theorems use
-it.
+it.  Table~\ref{tab:lean} names seven theorems that no script prints:
+\lean{knot\_unroll}, \lean{ycomb\_head}, \lean{keyC\_eq},
+\lean{loadC\_accept}, \lean{simulationJ}, \lean{sum\_fixedJ} and
+\lean{run\_prog}.  In the Lean files each is used in the proof of a theorem
+that a script does print, or of a lemma under one.
 
 \subsection{The method}
 Each recursive pin is $Y$ applied to a generator $G$.  One lemma, for every
@@ -584,8 +616,9 @@ represent $a$ and $b$ represent $a+b$, $ab$, $a^b$, $b-1$ and $a-b$, the
 last two truncated at 0 (\lean{add\_spec}, \lean{mul\_spec},
 \lean{exp\_spec}, \lean{pred\_spec} and \lean{sub\_spec} of
 \texttt{lean/Church.lean}).  Whenever the model of the C's fire returns $v$,
-the redex and the numeral the C builds both reduce to $f^v x$
-(\lean{fire\_sound}), so the fire is convertible with the redex.
+the redex and Lean's numeral for $v$, each applied to $f$ and $x$, both
+reduce to $f^v x$ (\lean{fire\_sound}); that the C builds that numeral is
+trusted.  So the fire is convertible with the redex.
 
 \subsection{Templates}
 A Lean function \lean{absC}, written to mirror the C's abstraction line for
@@ -623,8 +656,9 @@ step applies, plain weak reduction reaches that same term from the start
 the one rule, never looked inside, placed where the compiler ties a
 recursion.  Every source step of a compiled program is then matched by
 steps of the run with the jet (\lean{simulationJ}), and, reading $Y$ back as
-Curry's term, every jet state is a compiled form of its source state by
-lean-ski's own relation \lean{Tr} (\lean{fix\_simulation}).  The theorem's
+Curry's term, the state the theorem reaches is a compiled form of the
+source state reached, by lean-ski's own relation \lean{Tr}
+(\lean{fix\_simulation}).  The theorem's
 hypothesis on the program is decided by the kernel for lean-ski's compiled
 \texttt{sum} and \texttt{loop} (\lean{sum\_fixedJ}, \lean{loop\_fixedJ}), and
 \lean{sum\_fix\_simulation} instantiates it for \texttt{sum}.  Avon marks
@@ -668,10 +702,16 @@ such a run ends in a weak head normal form, that form is a weak reduct of
 the one the plain head run reaches (\lean{jrun\_whnf}).  Fourteen of the
 fifteen word operations, those over Curry's $Y$, and \texttt{whnfF} are
 proved head-first (\lean{fires\_head\_first}, \lean{whnfF\_head\_first}).
-Templates and Poseidon2 are argued head-first on paper, from
-\citet[Theorem~2.21]{HindleySeldin2008}, and the extension from head runs
+Each clause of \lean{fires\_head\_first} is stated for fully encoded
+operands: numerals, lists, bit strings and tries as Lean encodes them.  For
+the two bit-string operations on operands only partly evaluated, which is
+what the C's walk meets, \lean{beq\_fire} and \lean{bget\_fire} give a weak
+reduct when the walk answers, not a head-first fire.
+Templates and Poseidon2 are argued head-first on paper, from Theorem~2.21
+of \citet{HindleySeldin2008}, and the extension from head runs
 to full normal forms is argued on paper from their quasi-leftmost-reduction
-theorem (Theorem~3.22).  Neither argument is in Lean.  \cmd{\dd{}fix}'s
+theorem (Theorem~3.22); the theorem numbers are the repository's and were
+not checked against the book.  Neither argument is in Lean.  \cmd{\dd{}fix}'s
 rewrite and a bit-string fire that stops early are not reducts, so not
 head-first; for these, ending is tested.
 
@@ -694,11 +734,16 @@ reduct.  Both comments now say convertible.
 
 \emph{A false simulation.}  Write $M$ for $S\,I\,I$.  Under Avon's tree
 identity, the closure $\lambda x.\,M\,(S\,(K\,x)\,M)$ compiles to Curry's $Y$
-exactly (\lean{closure\_spells\_Y}), and for that program the statement
-``the run that rewrites every $Y$ redex simulates every source step'' is
-false (\lean{first\_B\_false}).  Marking $Y$ where the compiler ties
-recursion makes the simulation hold, which is why the theorem above takes
-$Y$ as a jet.
+exactly (\lean{closure\_spells\_Y}).  The simulation as first stated
+(\lean{FirstB}) quantifies over every program: for every program and
+environment that meet lean-ski's hypothesis, every source step and every
+compiled form of its start, some run from that form reaches a compiled form
+of the step's end, where the run rewrites every $Y$ redex and never
+$S$-reduces one (its $S$ rule applies only where $S\,f\,g$ is not $Y$).
+That statement is false (\lean{first\_B\_false}).  The proof's witness is
+the program that declares nothing, with the closure applied to $K$.
+Marking $Y$ where the compiler ties recursion makes the simulation hold,
+which is why the theorem above takes $Y$ as a jet.
 
 \emph{An unsound jet.}  An audit of the proofs found the interpreter jet
 unsound on data that only behave as encodings.  The jet read its datum by
@@ -753,7 +798,8 @@ forward rules are
   [x]\,(M\,N) = S\,([x]\,M)\,([x]\,N),
 \]
 with $x$ absent from $M$ in the second and third.  These are clauses of the
-abstraction of \citet[Definition~2.18]{HindleySeldin2008}, and lean-ski's
+abstraction of \citet[Definition~2.18, as the repository numbers
+it]{HindleySeldin2008}, and lean-ski's
 \lean{abs} clause for clause.  Read backwards, a body for the key $I$ is
 $x$, a body for $K\,M$ is $M$, and a body for $S\,P\,Q$ is the bodies of $P$
 and $Q$ applied, when the forward rules take that application back to
@@ -846,10 +892,13 @@ interpreter's answer is the encoding of \lean{evalF}~$k$~$M$, and the jet
 computes that answer on exact encodings.
 
 \subsection{Against collapsing towers}
-\citet{AminRompf2018} collapse towers of interpreters by staging, and state
-correctness of self-interpretation and multi-level Jones optimality as
-their Propositions~4.2 and~4.6, for value-producing towers.  Those
-propositions model no failure and no fuel outcome.  Avon's collapse keeps a
+\citet{AminRompf2018} collapse towers of interpreters by staging.  We did
+not check their paper; what follows is the reading of the self-interpreter
+manuscript \citep{Davis2027}, which says that they state correctness of
+self-interpretation and multi-level Jones optimality as their
+Propositions~4.2 and~4.6, without formal proof and backed by experiment,
+and that their semantics is value-producing throughout.  On that reading
+their propositions carry no fuel outcome.  Avon's collapse keeps a
 fuel outcome exact: the answer flips from timeout to value at the numeral
 where the unjetted tower's does.  We make no comparison of speed or
 generality with their system.
@@ -882,20 +931,25 @@ collections, where the non-sharing reference pays 34 more per earlier
 event.
 
 \subsection{The persistent arena}
-A kernel's arena can be a file mapped into memory.  Opening reads the
+A kernel's arena can be a file mapped into memory, as Vere's loom and
+Nockchain's persistent memory arena are; the design note says it read
+Nockchain's sources and adopted its durability order, the event logged
+first, then the heap, then a checksummed record written last.  Opening reads the
 header and the leaf names and no node: a 32~MB arena reopens in 0.3~ms,
 against 160~ms from a snapshot.  A commit is a redo journal of the 4~KiB
 chunks the event dirtied; a \texttt{Tick} commits in 1{,}498 to 6{,}839
-bytes.  A process killed at each of a commit's four points reopens to the
+bytes, except the one commit after a collection, which writes the live
+arena.  A process killed at each of a commit's four points reopens to the
 state before the commit or after it (\cmd{tests/test\_pma.c}).
 
 \subsection{The pier}
 A pier is the directory that holds a kernel's event log and snapshots.  An
-audit in October 2026 changed four things.  A logged event replays with no
+audit in October 2026 changed three things.  A logged event replays with no
 fuel limit, so another run's fuel cannot erase an acknowledged event.  Each
 record is written whole, ends in a checksum, and is synced to the media,
 with \texttt{F\_FULLFSYNC} on macOS.  One process holds a pier at a time,
-and its files are readable by their owner only.  And entropy reaches a
+and its files are readable by their owner only.  Separately from the
+audit, by a design decision of 2026-10-04, entropy reaches a
 kernel per request, as an event logged before it is applied, so that
 reduction stays a function of its term and a replayed pier sees the same
 bits.
@@ -907,8 +961,9 @@ the term, the strategy and the jets, and reproduces at the same commits.
 Times were taken on one machine, an Apple M4 Max with 16 cores and 48~GB,
 macOS 26.6.2, Apple clang 21.0.0 at \texttt{-O2}, often under load averages
 of 5 to 12.  Unless a single run is named, a time is user CPU, the best of
-five interleaved runs.  Each figure below carries the Avon commit its
-document names; many predate the commit this paper describes and were not
+five interleaved runs.  Each figure below carries the commit, branch or
+date its document names, where it names one; many predate the commit this
+paper describes and were not
 re-measured for it.  A \emph{step} in share mode is one $S$, $K$ or $I$
 contraction, one template instantiation, one dispatch (fused or not), one
 numeral or bit-string operation, or one unfolding of $Y$; each counts as
@@ -917,15 +972,18 @@ not that it does less, so every comparison of steps below should be read
 beside its time.
 
 \subsection{Conformance}
-All 45 exported targets conform in both strategies
-(\cmd{tests/test\_conformance.c}).  In copy mode every status and
+All 45 exported targets conform in both strategies, by the suite
+\texttt{test\_conformance.c}; the figures in this paragraph were recorded
+when stages~3 and~4 were built, against SKIjack \texttt{5d335c0}.
+In copy mode every status and
 contraction count matches the reference's, and in both strategies every
 value peels to the exported constructor and decodes to the exported
 payload, 86 values in all.  With 135 residual jets registered in one arena,
 every copy-mode count is unchanged and all 50{,}298 fires pass
 \cmd{\dd{}jet-check=1}.
 
-A differential run against \texttt{aviary\_kernel} took a million random
+A differential run of copy mode against \texttt{aviary\_kernel}, made at
+stage~1, took a million random
 terms, over $S$, $K$, $I$ and two atoms, with 2\% of leaves the divergent
 $S\,I\,I\,(S\,I\,I)$, at fuel 3, 17 and 400, each to weak head normal form
 and to normal form.  Of the 6{,}000{,}000 runs none differed in status,
@@ -939,10 +997,15 @@ same normal form every time and never more steps in share.
 At stage~1, before templates and deferral, T2 ran at 63 million
 contractions a second in share mode and 107 million in copy mode, with
 parsing and process start included.  Those figures were not re-measured.
-Later measurements of plain \SKI{} on the Reduceron ports give 91 to 93
+A later measurement of plain \SKI{} on the Reduceron ports gave 91 to 93
 million contractions a second on three ports and 45 to 48 million on the
 two that spend 44 to 45\% of their time collecting (Avon
-\texttt{0c7682b}).
+\texttt{0c7682b}).  The latest table supersedes it: in a build with the
+collector timed, over Avon \texttt{8839645} with the ports compiled at
+SKIjack \texttt{935683f}, one run each, Queens2 takes 979{,}586{,}993
+contractions in 16.58~s of user time, and by that table every port steps
+57 to 62 million contractions a second once the collector's time is taken
+out.
 
 \subsection{The interpreter jet}
 Table~\ref{tab:interp} gives the collapse in steps and in time.  Steps fall
@@ -954,8 +1017,12 @@ with a harness that was never committed, so they cannot be reproduced from
 the repository; the step counts can, with \cmd{reduce \dd{}interp}.  The times
 also predate the change that made the jet read by structure.  On 4{,}501
 random object terms under the sanitizers, with one datum node or numeral
-level in five disguised so that declining is exercised, the jet gives the
+level in five disguised so that declining is exercised, the jet gave the
 unjetted interpreter's constructor and decoded payload in both strategies.
+That run is a stage-5 record.  It predates the change of 2026-10-29 that
+made the jet read by structure only, and it compares the constructor and
+the decoded payload, a comparison by probing, so it could not have caught
+the look-alike fault of \S\ref{sec:found}.
 
 \begin{table}[htb]
 \centering
@@ -976,23 +1043,37 @@ T2 & 504{,}930 & 1.977 & 342 & 0.410 \\
 \end{tabular}
 \end{table}
 
-\subsection{Self-hosting}
-SKIjack-0 is the subset of SKIjack its first front end is written in.  That
+\subsection{Running the self-hosted front ends}
+The self-hosted front ends and their fixed points are the SKIjack paper's
+results \citep{DavisSKIjack}.  This subsection and the next report what it
+costs Avon to run them, and which accelerations pay.  SKIjack-0 is the
+subset of SKIjack its first front end is written in.  That
 front end, compiled to one term and run in share mode on its own
 39{,}622-character source, gives all 492 of its names their terms, hash
 for hash with the Python compiler's (Table~\ref{tab:front0}).  Of the
 21{,}238{,}890 steps with templates, 18{,}930{,}884 are instantiations, and
 0.39~s of the 0.97~s loads and checks the templates.
 
+The figures in Table~\ref{tab:front0} are the repository documents' and are
+older than the SKIjack manuscript's.  At Avon \texttt{\avoncommit}, the
+commit this paper describes, the manuscript reports the plain run as
+308{,}071{,}185 contractions, ``about fifteen seconds on a laptop'', where
+the repository records 306{,}991{,}371 at \texttt{eb054d8} with SKIjack
+\texttt{e706d6e}; we did not determine what changed between them.
+We print the repository's figures because only they come with the
+accelerated runs beside them.
+
 \begin{table}[htb]
 \centering
 \caption{The SKIjack-0 front end compiling its own 492 names, share mode.
-Rows are BENCHMARK.md's rows 4 to 6, with their Avon commits.}\label{tab:front0}
+Rows are BENCHMARK.md's rows 4 to 6.  The plain count was taken at
+\texttt{eb054d8} and its time at \texttt{a0fba14}, run without
+templates, where the count was the same.}\label{tab:front0}
 \begin{tabular}{@{}llrr@{}}
 \toprule
 mode & Avon & steps & user time \\
 \midrule
-plain \SKI{} & \texttt{eb054d8} & 306{,}991{,}371 & 4.38 s \\
+plain \SKI{} & \texttt{eb054d8}, \texttt{a0fba14} & 306{,}991{,}371 & 4.38 s \\
 templates & \texttt{a0fba14} & 21{,}238{,}890 & 0.97 s \\
 templates and data jets & \texttt{f414272} & 17{,}389{,}998 & 0.92 s \\
 \bottomrule
@@ -1006,31 +1087,39 @@ abstractions of its own compilation in 687{,}177 contractions, and all
 476{,}833{,}099.  A compiler jet answers the same calls natively.  It is
 admitted only if its nine terms are SKIjack's, pinned by their full
 256-bit digests, and with every fire checked against the term's reduction
-8{,}554 of 8{,}554 and 81 of 81 agree.
+8{,}554 of 8{,}554 and 81 of 81 agree (design note \S20.3; no commit
+named).
 
 \subsection{The full language's front end}
 \texttt{front1} is the front end for all of SKIjack: cores, macros,
 interpreter generation, quotation, scries, namespace literals, and the two
-static checks the Python compiler calls Stage~A and Stage~B.  It closes the
-bootstrap: it compiles its own source in Avon to the Python compiler's
-terms, every name hash for hash.
+static checks the Python compiler calls Stage~A and Stage~B.  It compiles
+its own source in Avon to the Python compiler's terms, every name hash for
+hash; that result is the SKIjack paper's, and the costs below are ours to
+report.
 \begin{itemize}[leftmargin=*,nosep]
 \item Before the static checks were added, its fixed point covered 1{,}009
-  names in 80{,}541{,}877 steps with templates and data jets.
-\item With both checks, the fixed point covers 1{,}529 names.  With
-  templates and data jets it took 633{,}573{,}940 steps; with the
-  bit-string operations 411{,}048{,}920; and with the arity cap raised to
-  64, 406{,}467{,}740.  One run of the 411-million-step version took
-  11.3~s of wall clock (Avon \texttt{d8baad7}).  As plain \SKI{} the
-  Stage~B run passes 12~GB, so the fixed point is not observed without
-  templates.
+  names in 80{,}541{,}877 steps with templates and data jets (design note,
+  2026-10-05; no commit named).
+\item With both checks the fixed point covers 1{,}529
+  names.  With templates and data jets it took 633{,}573{,}940 steps at
+  Avon \texttt{f95bc72}; with the bit-string operations 411{,}048{,}920
+  (branch \texttt{stageb-jets}); and with the arity cap raised to 64,
+  406{,}467{,}740 (branch \texttt{wide-ctors} over \texttt{95b260c}).  One
+  run of the 411-million-step version took 11.3~s of wall clock (Avon
+  \texttt{d8baad7}).  As plain \SKI{} the Stage~B run passes 12~GB, so the
+  fixed point is not observed without templates.
+\item The SKIjack manuscript's current figure is for a larger
+  \texttt{front1}: 1{,}547 names in 412{,}397{,}296 contractions
+  with the Python compiler's templates and data jets, at Avon
+  \texttt{\avoncommit}.
 \item It agrees with the Python compiler on all 22 corpus programs,
   refusing the 4 that Python refuses with the same error class, on 482
   edge programs, on 1{,}300 random programs and on 500 programs typed as
   written, 424 of them accepted.  Agreement is claimed only where both
   front ends can witness: a program Python refuses because inference
   outran its recursion limit is not compared.  The design note says none
-  occurred in these runs.
+  occurred in these runs (2026-10-28; no commit named).
 \end{itemize}
 
 \subsection{Templates by producer}
@@ -1038,9 +1127,16 @@ Table~\ref{tab:producers} compares the three producers in share mode to
 normal form.  Every normal form is \SKI{}'s.  With no front end, discovery
 takes the corpus's 43 halting runs from 640{,}853 steps to 145{,}620; the
 compiler's templates take them to 63{,}774.  So discovery takes 2.3 times
-the compiler's steps on the corpus, and 2.5 times on \texttt{front1}.  Its
-time is worse than its steps, since it canonicalizes the whole program
-first.
+the compiler's steps on the corpus, and 2.5 times on \texttt{front1}.  No
+time was recorded for the corpus.  On the one run that was timed with
+every producer, \texttt{front1} compiling a one-line source, each time is
+the wall clock of the whole command, so it includes loading and checking
+the templates or running discovery: 0.04~s as plain \SKI{}, 1.93~s with
+discovery, 1.26~s with the Python compiler's templates and 0.81~s with
+\texttt{front1}'s own.  On so short a run every template mode is slower
+than plain \SKI{}, and discovery is the slowest, since it canonicalizes
+the whole program first.  Templates repay their load only on the long
+runs, which plain \SKI{} finishes slowly or not at all.
 
 \begin{table}[htb]
 \centering
@@ -1067,9 +1163,12 @@ corpus, 43 halting runs: steps & 640{,}853 & 145{,}620 & 63{,}774 & \\
 \end{table}
 
 \texttt{front1}'s own templates load faster because its file is one shared
-graph of 21~MB against the Python compiler's 123~MB.  The two producers'
-step counts differ by 0.4\% where two rules compile to one term and each
-producer keeps a different body.  On \texttt{front1}, discovery keeps
+graph of 21~MB against the Python compiler's 123~MB.  On the first front
+end's source and on the fixed point the two producers' step counts are
+0.4\% apart, which the repository puts down to rules that compile to one
+term, of which each producer keeps a different body; on the one-line
+source they are further apart, 69{,}410 against 74{,}411, and the
+repository does not say why.  On \texttt{front1}, discovery keeps
 25{,}695 templates, none refused, among them 2{,}274 of the compiler's
 2{,}298 keys.
 
@@ -1082,7 +1181,8 @@ known function is called there.
 \begin{table}[htb]
 \centering
 \caption{Template instances by the head of the body, \texttt{front1} with
-templates and data jets, 2026-10-28, before the arity cap was
+templates and data jets, 2026-10-28, on the branch of Avon
+\texttt{d8baad7} with SKIjack \texttt{b0b980a}, before the arity cap was
 raised.}\label{tab:heads}
 \small
 \setlength{\tabcolsep}{4pt}
@@ -1106,7 +1206,8 @@ functions, one site held 90\%: \texttt{front1}'s tokens, whose constructors
 took 34 and 35 arguments, past the old cap of 32, so that a case on a token
 peeled 33 layers one instance each.  Raising the cap to 64 cut the
 contractions on the first front end's source by 3.0\% and on the fixed
-point by 1.1\%, with wall clock within the runs' spread.  What is left for
+point by 1.1\%, with wall clock within the runs' spread (branch
+\texttt{wide-ctors} against \texttt{95b260c}).  What is left for
 specialization on known functions, SKA's direct call, is at most 266{,}162
 calls on the fixed point, 0.06\% of its contractions.  It is not built.
 
@@ -1116,13 +1217,17 @@ Discovery that runs once, records the keys that fired, and then keeps each
 fired key whole as a reference doubles the corpus's steps, 286{,}662
 against 145{,}620: inlining a reference saves its instance.  And compiling
 template bodies to straight-line code would keep the cost it targets.  A
-profile of the fixed point puts 37.5\% of its samples in the two functions
-that write instances, which write 3.3 open applications each on average,
+profile of the fixed point, at Avon \texttt{ed2b360}, puts 37.5\% of its
+samples in the two functions that write instances.  Measured on the
+first front end's source, not on the profiled run, an instance writes 3.3
+open applications on average,
 and straight-line code would write every one of them still.
 
 \subsection{Against the Reduceron}
 Five of the Reduceron's benchmarks \citep{NaylorRunciman2012} are ported to
-SKIjack.  The ports are not the originals: integers become Scott numerals,
+SKIjack; the Reduceron's times here are the repository's transcription of
+that paper's tables, which we did not check against it.
+The ports are not the originals: integers become Scott numerals,
 and every port checks its answer and returns a Boolean.
 Table~\ref{tab:reduceron} gives Avon's time against the Reduceron's
 published time on a Virtex-5 at 96~MHz.  With data jets, \cmd{\dd{}fix} and
@@ -1167,7 +1272,9 @@ does not rank the machines.
 
 \subsection{Anatomy of an instance}
 A stats build counts what becomes of the cells that template instances
-write, on the five ports and the first front end.
+write, on the five ports and the first front end (branch
+\texttt{strictness}; the figures on heads that step at once were taken on
+2026-10-04).
 \begin{itemize}[leftmargin=*,nosep]
 \item Spine cells are 61 to 65\% of what instances write, and 55 to 95\%
   of them sit under a head that steps at once.
@@ -1192,10 +1299,13 @@ Test vector~1 unjetted takes 962{,}192{,}547 steps, 10.1~s and 66~MB; with
 \subsection{Church and Scott}
 A later benchmark runs eight algorithms in both
 encodings, 99 runs in all (\texttt{bench/encodings/}, 2026-12-01).  Literal
-arithmetic is a tie once each side's data jets run.  Scott encoding wins by
-two orders of magnitude or more where the algorithm takes a predecessor or
-a tail at every step; written as numeral iteration, Church ties on
-factorial and is about 2.4 times faster on a list sum.  Scott's best times
+arithmetic is a tie once each side's data jets run.  Written recursively,
+with a predecessor or a tail taken at every step, Scott encoding wins: by
+about 150 times on Fibonacci, at least 250 on Ackermann, about 100 on a
+list sum and at least 80 on list indexing, and by about 11 on
+factorial.  Written as numeral iteration, Church ties on factorial and
+is about 2.4 times faster on the list sum, and Scott still leads on
+indexing, by 2 times or more.  Scott's best times
 sit at the timer's 10~ms resolution, so every ratio is a lower bound or
 near one, and the benchmark's record says an earlier version of its table
 was wrong.
@@ -1213,7 +1323,8 @@ at lean-ski's pin \texttt{\leanpin} on 2026-12-01.
 
 \emph{The fast reducer is not proved.}  Share mode's reducer is never
 proved.  Its jets' functions are, and models of their C.  That a model
-reads as the C does rests on inspection and, for the template loader, on a
+reads as the C does rests on the repository authors' inspection, which we
+did not repeat, and, for the template loader, on a
 replay that compares totals.  The glue that matches terms, reads operands
 and writes results is tested.
 
@@ -1224,8 +1335,10 @@ they are tested.
 
 \emph{One interpreter core of five.}  Only \texttt{whnfF} is proved.  The
 cores \texttt{wf5Abs}, \texttt{wf5Omg}, \texttt{wfQ} and \texttt{wfN} are
-not.  For all five the jet's copy-mode run is trusted to compute
-lean-ski's \lean{evalF}.
+not, and have no Lean specification: lean-ski's \lean{evalF} is defined on
+terms of $S$, $K$ and $I$ only, while two of those cores add an error leaf
+and two a \texttt{Scry} leaf.  For \texttt{whnfF} the jet's copy-mode run
+is trusted to compute \lean{evalF}.
 
 \emph{No nested interpreter fires under fuel.}  A nested interpreter jet
 would need a cost model of \texttt{whnfF} per object step, which does not
@@ -1277,9 +1390,16 @@ cycles stay 2 to 4\% higher, from back-end stalls whose cause is not
 located.
 
 \emph{Old and unreproducible figures.}  The throughput figures are from
-stage~1.  The interpreter jet's wall-clock times come from a harness that
-was never committed.  The conformance figures of 45 targets and 50{,}298
-checked fires were recorded when their stages were built.
+stage~1 and from superseded tables.  The six million differential runs
+are a stage-1 record, of copy mode, with 22 runs skipped at the
+reference's size cap.  The interpreter jet's wall-clock times come from a
+harness that was never committed, and its 4{,}501 random cases are a
+stage-5 record that predates reading by structure.  The conformance
+figures of 45 targets and 50{,}298
+checked fires were recorded when their stages were built.  The record
+that lean-ski's prover proved all 43 witnesses is from lean-ski
+\texttt{0da9554}; at the current pin the check was completed only up to
+the tower's T1 on the author's machine.
 
 \emph{Agreement with the reference compiler.}  \texttt{front1} once
 differed from the Python compiler on twelve edge programs where aviary's
@@ -1334,7 +1454,9 @@ equality are in \citet{HindleySeldin2008}.  What Avon adds is their use as
 a jet's licence.
 
 \emph{Towers and self-interpretation.}  \citet{AminRompf2018} collapse
-towers by staging.  \citet{Mogensen1992} and \citet{BrownPalsberg2016}
+towers by staging; what \S\ref{sec:interp} says of their propositions is
+the self-interpreter manuscript's reading, not ours.
+\citet{Mogensen1992} and \citet{BrownPalsberg2016}
 give self-interpreters for the $\lambda$-calculus and for
 $F_\omega$.
 
@@ -1352,8 +1474,11 @@ checked form.
 \subsection{What was proved, modelled, tested and argued}
 \emph{Proved} of terms, by Lean's kernel against lean-ski: every statement
 in Table~\ref{tab:lean} whose kind is ``term''.
-\emph{Proved of models}: the rows whose kind is ``model''; each model is a
-Lean function read against the C by inspection, and the template loader's
+\emph{Proved of models}: the rows whose kind is ``model''.  The repository
+says each model was read against the C by inspection; this author did not
+read the C sources, so that the models mirror the C is the repository's
+claim (\texttt{LEAN-JETS.md}) and was not checked here.  The template
+loader's model
 is also replayed against the C's counts.
 \emph{Proved of a printed program}: Poseidon2's C, with the printer and
 C's unsigned arithmetic trusted.
@@ -1390,7 +1515,7 @@ the C's numeral fire is a reduct & \texttt{Words.lean} & \lean{fireC\_num}, \lea
 the C's list fire is a reduct & \texttt{Words.lean} & \lean{listFireC\_sound} & model \\
 the C's bit-string walks: reduct, or convertible & \texttt{Words.lean} & \lean{beq\_fire}, \lean{bget\_fire}, \lean{ideq\_fire} & model \\
 the constructors read are compiled constructors & \texttt{Words.lean} & \lean{ctors\_compiled} & term \\
-fourteen word fires are head-first & \texttt{Words.lean} & \lean{fires\_head\_first} & term \\
+fourteen word fires are head-first, on fully encoded operands & \texttt{Words.lean} & \lean{fires\_head\_first} & term \\
 five Church operations & \texttt{Church.lean} & \lean{add\_spec}, \lean{mul\_spec}, \lean{exp\_spec}, \lean{pred\_spec}, \lean{sub\_spec} & term \\
 the C's Church fire is convertible & \texttt{Church.lean} & \lean{fire\_sound} & model \\
 the load check is lean-ski's abstraction & \texttt{Templates.lean} & \lean{absC\_eq}, \lean{keyC\_eq}, \lean{loadC\_accept} & model \\
@@ -1436,14 +1561,40 @@ SKIjack manuscript we read cites Avon at this same commit.
 
 \subsection{How this text was made}
 The Claude Fable author wrote this text from the repository's documents
-and Lean files at the commit above, and from the manuscripts of the two
-prior papers.  That author ran none of the measurements, re-ran none of the
+and Lean files at the commit above, and from the manuscripts of two of the
+three prior papers, the self-interpreter paper and the SKIjack paper.
+\citet{Davis2025} was not read: what is said of \texttt{+mock} and of Vere
+follows Avon's design note.  That author did not read the runtime's C
+sources (two test files were searched for a fuzz count),
+ran none of the measurements, re-ran none of the
 proofs and none of the checks, and executed no part of Avon.  Every figure
-is copied from a document in the repository; where two documents
-disagreed, or the outline from which the paper was planned disagreed with
-the repository, the text follows the repository and says so.  Theorem
+is copied from a document in the repository or, where the text says so,
+from the SKIjack manuscript.  Where two documents disagreed the text
+follows the repository's more specific record and says so.  Two such
+cases are worth naming.  The first front end's plain run is
+306{,}991{,}371 contractions in the repository's benchmark record and
+308{,}071{,}185 in the SKIjack manuscript; both are printed.
+And the design note says in one place that the differential covered
+``6{,}000{,}000 terms'' and in another that it covered a million terms in
+6{,}000{,}000 runs; the text follows the second, which gives the
+breakdown.  Theorem
 names and statements were read from the \texttt{.lean} files, not from
 prose about them.  No search of the literature was made.
+
+\subsection{Sources not checked}
+No cited work outside this program was checked against its source.  The
+theorem, definition and chapter numbers cited from
+\citet{HindleySeldin2008} are those given in the repository's
+\texttt{LEAN-JETS.md} and \texttt{SKA.md}.  The proposition numbers of
+\citet{AminRompf2018}, and the reading of them, are the self-interpreter
+manuscript's.  The Reduceron's times and rates are those the repository's
+\texttt{BENCHMARK.md} transcribes from \citet{NaylorRunciman2012}.  The
+account of subject knowledge analysis is \texttt{SKA.md}'s.  The entries
+marked in \texttt{refs.bib} have unverified bibliographic data.
+
+\subsection{Review}
+A hostile review compared the paper with the statements of the theorems in
+its sample and with the repository's documents.
 
 \bibliographystyle{plainnat}
 \bibliography{refs}
