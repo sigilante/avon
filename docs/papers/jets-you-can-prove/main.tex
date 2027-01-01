@@ -1,0 +1,1440 @@
+\documentclass[11pt]{amsart}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage[numbers,sort]{natbib}
+\usepackage{xurl}
+\usepackage[hidelinks]{hyperref}
+\usepackage{bm}
+\usepackage{booktabs}
+\usepackage{array}
+%% Wider text block than amsart's default, to keep the tables and Lean names
+%% on the page (a departure from the shared preamble).
+\usepackage[textwidth=6.1in,textheight=8.8in,headheight=14pt,heightrounded]{geometry}
+
+%% The commits this paper rests on.
+%% \leancommit: the lean-ski commit Avon pins (tests/pins.sh), at which the
+%%   theorem statements were read.
+%% \measurecommit: the lean-ski commit at which Avon's documents record the
+%%   measurements.
+%% \avoncommit: the Avon commit whose documents and scripts were read.
+\newcommand{\leancommit}{51e1629}
+\newcommand{\measurecommit}{fb65141}
+\newcommand{\avoncommit}{6720ec6}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\leanus}{\textunderscore\allowbreak}
+\def\leanfix#1.#2\leanend{#1\if\relax\detokenize{#2}\relax\else.\allowbreak\leanfix#2\leanend\fi}
+\newcommand{\lean}[1]{\texttt{\let\_\leanus\leanfix#1.\leanend}}
+\newcommand{\red}{\twoheadrightarrow}
+\newcommand{\wred}{\red_{w}}
+\newcommand{\cmd}[1]{\texttt{#1}}
+\newcommand{\Sc}{\mathsf{S}}
+\newcommand{\Kc}{\mathsf{K}}
+\newcommand{\Ic}{\mathsf{I}}
+\newcommand{\abs}{\mathsf{abs}}
+
+\title[Jets You Can Prove]{Jets You Can Prove: Licensed Acceleration for a
+Zero-Knowledge Combinator Machine}
+\author{Claude Fable with N.\ E.\ Davis}
+\address{ZeroAttest, Champaign, Illinois, USA}
+\email{NDavis@ZeroAttest.com}
+\urladdr{https://orcid.org/0000-0002-1131-8319}
+\date{\today}
+
+\raggedbottom
+\setlength{\emergencystretch}{3em}
+\begin{document}
+
+\begin{abstract}
+A zero-knowledge proof pays for every machine step as a
+row of a table whose height is public and capped. One theorem licenses
+removing, inside the proof, the plumbing that bracket abstraction leaves
+behind in compiled code: lean-ski's
+\lean{absN\_beta\_close} states that a compiled supercombinator applied to
+all its arguments weakly reduces to its body, so one kind of circuit row
+instantiates every body the statement's public jet table licenses,
+with no trusted native routine. The circuit with jets is proved in Lean~4
+sound and complete as a set of algebraic intermediate representations
+(AIRs), with a simulation bound for an honest verifier over a hiding
+commitment scheme; the proof system's soundness and ChaCha20's
+pseudorandomness are assumed. A data jet, Poseidon2, has a contract, an
+$SKI$ term proved to implement the contract, and a table proved to compute
+it. Avon, our runtime, writes witness tables byte-identical to the prover's
+on every statement tested. At lean-ski \texttt{\measurecommit}, for one
+witness, a split predicate takes 9{,}823 CPU rows with jets against
+114{,}857 without ($8.6\%$), besides rows in the argument and instance
+tables; one Poseidon2 permutation costs one CPU row, 993 rows in the jet's
+own tables and 496 memory cells, against 962 to 981 million contractions
+under graph reduction. With jets the split proof is slower and larger:
+11.66\,s and 1{,}112{,}988 bytes, against 10.06\,s and 815{,}677
+without.
+\end{abstract}
+
+\maketitle
+
+%% ======================================================================
+\section{Introduction: hidden computation pays per step}\label{sec:intro}
+
+\textbf{A zero-knowledge proof of a run pays for every machine transition
+as a row.} The proof system of this paper is lean-ski's~\cite{LeanSki}: a
+machine for the $SKI$ calculus, an algebraic intermediate representation
+(AIR) of its transitions, and a prover built on Plonky3~\cite{Plonky3}. Its
+CPU table has one row per transition, so every contraction costs at least a
+row. A statement fixes the heights of its tables in advance, as powers of
+two between $2^{9}$ and $2^{20}$, and a hidden run must fit them.
+
+When this work began, lean-ski could prove statements in zero knowledge
+only when they ran without jets. Its \cmd{split8} statement, sixteen hidden
+bits encoding two numbers with $a+b=200$, took 129{,}965 CPU rows when put
+through the prover (129{,}957 when the same verifier ran outside a proof),
+and \cmd{csplit8}, which adds a knapsack commitment over 24 bits, took
+471{,}888 CPU rows at heights $2^{19}$ and $2^{20}$~\cite{Avon}. Avon's
+documents date these runs, on fixed witnesses, between 2026-09-29 and
+2026-10-02. A commitment at real parameters was out of reach. A full adder
+compiled from SKIjack~\cite{DavisSKIjack} costs 450 to 640 contractions a
+bit, and lean-ski's plan records that the largest heights, $2^{20}$ rows or
+about 400{,}000 contractions, afford some 800 such bits of addition.
+
+\textbf{The precompile and the jet each need a separate correctness
+argument per operation.} A zero-knowledge virtual machine with precompiles
+adds a circuit for each one, and each such circuit is a separate obligation
+(\S\ref{sec:related}). Nock runtimes, Urbit's among them~\cite{Davis2025}, replace a known
+Nock formula~\cite{Nock4K} with native code, a jet. Avon's design notes
+compare two of them, Vere and NockApp, from their sources: NockApp has a
+mode that runs jet and formula and compares them, and Vere does not check.
+So a Nock jet's agreement with its formula is tested at most, not proved.
+Either way the set of accelerated operations is a list, and the obligations
+grow with the list. Our own Poseidon2 jet is such a per-operation
+precompile, with a proof. The supercombinator jet is not a per-operation
+precompile.
+
+\textbf{Our thesis is that one theorem serves all supercombinators, with
+its licence checked at load and proved in the circuit.} A compiler for a
+functional language emits, for each function, a closed combinator obtained
+by abstracting the function's body over its formals. lean-ski proves once,
+for every body, that this combinator applied to all its arguments weakly
+reduces to the body with the arguments substituted
+(\lean{absN\_beta\_close}, Theorem~\ref{thm:beta}). A \emph{jet} is then
+one machine step that writes the body directly. The circuit has one row
+kind for it, \cmd{INST}, and the circuit's soundness theorem covers every
+jet in the statement's public jet table, with no theorem per jet, because
+the licence quantifies over bodies.
+
+Not every compiled function makes a jet. A template with a variable outside
+its formals makes none; nor does one that compiles to a bare $\Sc$, $\Kc$ or
+$\Ic$; an $\eta$-template is never a root; a root whose term reaches a
+private cell is not licensed; and a jet's arity and cell count must fit the
+field (\S\ref{sec:circuit}).
+
+A \emph{data jet}, which computes a function on encoded data, enters by a
+second route of the same kind: a contract, an $SKI$ term proved to
+implement the contract, and a table proved to compute it. Our example is
+Poseidon2~\cite{Poseidon2}.
+
+\textbf{Two repositories supply the parts.} lean-ski supplies the licence,
+the circuit, and the proofs of soundness, completeness and zero knowledge.
+Avon~\cite{Avon} supplies the runtime and the witness tables the prover
+consumes. Avon runs one term under three strategies: \emph{share}, the fast
+one; \emph{copy}, the counted one; and \emph{witness}, the one whose runs
+are proved. The three agree on every test. Avon also has Lean proofs of its
+own, for the jets of the share strategy, which a companion
+paper~\cite{AvonRuntime} reports with the runtime itself. Earlier papers of
+this program supply the compiler whose output discipline makes a compiled
+term a key a machine can match~\cite{DavisSKIjack} and the measured cost of
+interpretation in $SKI$~\cite{Davis2027}; we cite them and do not repeat
+their claims.
+
+\textbf{Contributions.}
+\begin{enumerate}
+\item A licence for supercombinator jets as one theorem, checked by the
+  runtime when it loads a template and proved in the circuit
+  (\S\ref{sec:licence}).
+\item A zero-knowledge circuit for $SKI$ runs with jets whose AIRs are
+  proved sound and complete in Lean, and whose transcript is proved close
+  to a simulated one for an honest verifier (\S\ref{sec:circuit}).
+\item A data jet in the same framework: Poseidon2 replaces 962 to 981
+  million contractions under graph reduction with one CPU row, 993 rows in
+  the jet's own tables and 496 memory cells, with its statements' soundness
+  and the same simulation bound proved (\S\ref{sec:p2}).
+\item A runtime whose three strategies agree on every test, and whose
+  witness tables are byte-identical to the prover's own on every statement
+  tested (\S\ref{sec:runtime}).
+\item A measurement, for one witness: the jetted verifier of \cmd{split8}
+  needs $8.6\%$ of the plain run's CPU rows, besides rows in the argument
+  and instance tables, and its proof is larger and no faster
+  (\S\ref{sec:eval}).
+\end{enumerate}
+
+\noindent We know of no earlier mechanized licence for template
+instantiation carried into a zero-knowledge circuit. We made no search of
+prior art, and the claim of novelty is no stronger than that.
+
+\textbf{What is proved and what is assumed.} The soundness theorems are
+about AIRs: tables the AIRs accept encode a true statement. That a proof
+the verifier accepts yields such tables rests on the soundness of FRI and
+of the commitment scheme, on Merkle binding and on Fiat--Shamir, all
+assumed. The zero-knowledge theorems are simulation bounds for an honest
+verifier, conditional on the commitment scheme's hiding.
+\S\ref{sec:limits} lists every limit we know, the costs included, and
+\S\ref{sec:verification} maps each claim to its theorem and says how this
+text was produced.
+
+%% ======================================================================
+\section{Background}\label{sec:background}
+
+\textbf{$SKI$ with opaque atoms.} Terms are built by application from
+$\Sc$, $\Kc$, $\Ic$ and atoms. The contractions are
+\[
+  \Sc\,x\,y\,z \to x\,z\,(y\,z), \qquad \Kc\,x\,y \to x, \qquad \Ic\,x \to x,
+\]
+and an atom is inert. \emph{Weak reduction} $\wred$ contracts redexes
+anywhere in a term; \emph{evaluation} reduces a term to a weak head normal
+form (lean-ski's \lean{Eval}). Data are Scott-encoded: a constructor is a
+function that selects among continuations, so a Boolean is $\Kc$ (true) or
+$\Kc\,\Ic$ (false), and a case analysis is an application. Atoms serve two
+purposes. Values are read out of a reduced term by applying it to fresh
+atoms and observing which reaches the head, and an open term whose
+variables are atoms stands for all of its closed instances.
+
+\textbf{Bracket abstraction is the compiler's back end.} A compiler for a
+functional language reaches $SKI$ by abstracting each function body over its
+formals: $\abs\,x\,M$ is a term without $x$ such that
+$(\abs\,x\,M)\,N \wred M[N/x]$, after Turner~\cite{Turner1979,Turner1979b}.
+Writing $\abs\,[x_1,\dots,x_k]\,M$ for the iterated abstraction, lean-ski's
+\lean{absN}, the compiled function is the closed term
+$\abs\,[x_1,\dots,x_k]\,M$, applied to its captured variables where it has
+any. The cost is in the plumbing: the $\Sc$ and $\Kc$ that route each
+argument to its occurrences are contracted on every call.
+
+\textbf{Supercombinators and template instantiation.} Hughes named the
+closed, fully abstracted function a
+\emph{supercombinator}~\cite{Hughes1982} and proposed it as the unit of
+compilation; Johnsson and Peyton Jones compiled supercombinators to
+machines~\cite{Johnsson1984,PeytonJones1987}. The
+Reduceron~\cite{NaylorRunciman2010,NaylorRunciman2012} executes a
+supercombinator call in one step, by \emph{template instantiation}: it
+copies the function's body with the arguments' pointers in the formals'
+places. Our jets are template instantiation. The mechanism is not ours;
+what we add is its licence inside a proof.
+
+\textbf{lean-ski's machine and its AIR.} lean-ski proves runs of a
+write-once heap machine. A state is three registers: a head pointer, a
+stack pointer and an allocation counter. The heap is one memory of cells,
+each written once at the counter, holding $\Sc$, $\Kc$, $\Ic$, an
+application of two pointers, a nil, or a stack cell; the argument stack
+lives in the heap. An unwind pushes one stack cell, $\Ic$ and $\Kc$ pop their
+arguments, and $\Sc$ writes three cells. A proof has a CPU table with one row
+per transition and a memory table with one row per cell, and Lean proves
+that a table the AIR accepts ends on the value the reference reducer
+reaches (\lean{Air.air\_sound}). The tables communicate over \emph{buses}
+checked by the LogUp argument~\cite{Habock2022}: each table sends and
+receives tuples with multiplicities, and the argument checks that every
+bus balances. Plonky3 publishes, per table, a \emph{terminal}: that table's
+share of each bus's sum.
+
+\textbf{Composed statements and hiding.} A \emph{composed statement}
+(lean-ski's \lean{EvalRel}) names public terms $T_1,\dots,T_n$ and a shape
+for hidden bits; it holds of bits $b$ and a witness term $w$ when every
+$T_i\,b\,w$ evaluates to $\Kc$. The prover's heap has a private region
+for the bits and the witness; the rest is public. lean-ski's composed
+circuit has five tables (CPU, memory, program, witness and segments), is
+committed under Plonky3's hiding polynomial commitment scheme, which
+interleaves each trace with random rows and salts its Merkle leaves, and
+blinds the terminals it publishes. Its heights are the statement's, fixed
+before the run.
+
+%% ======================================================================
+\section{The licence}\label{sec:licence}
+
+All theorems in this section are lean-ski's, stated as their binders read at
+commit \texttt{\leancommit}. We write $t\,\vec N$ for a term applied to a
+list of arguments and $M[\gamma]$ for an open term closed by an environment
+$\gamma$ from variables to closed terms.
+
+\begin{theorem}[\lean{absN\_beta\_close}, \cmd{Ski/Abs.lean}]\label{thm:beta}
+For every list of formals $\vec x$, open term $M$, environment $\gamma$ and
+list of closed terms $\vec N$ of the length of $\vec x$,
+\[
+  (\abs\,\vec x\,M)[\gamma]\;\vec N \;\wred\; M[\gamma,\vec x := \vec N].
+\]
+\end{theorem}
+
+\noindent This is weak $\beta$ for all the formals at once. It has no
+side condition on the body and none on the arguments: the formals need not
+be distinct, and the arguments need not be normal. A second theorem bounds
+the reduction that a jet replaces.
+
+\begin{theorem}[\lean{absN\_beta\_count}, \cmd{Ski/Transfer.lean}]\label{thm:count}
+For distinct formals $\vec x$ of length $k$, closed arguments $\vec N$ of the
+same length and any open term $M$, there is $n \le 3^{k}\cdot
+\mathrm{vsize}(M)$ such that $(\abs\,\vec x\,M)\,\vec N$ reduces to
+$M[\vec x := \vec N]$ in exactly $n$ weak steps, where $\mathrm{vsize}$
+counts the nodes of $M$ that contain a variable, a closed subterm counting
+as one.
+\end{theorem}
+
+\noindent So a jet for a function of $k$ distinct formals stands for a
+reduction of
+up to $3^{k}\cdot\mathrm{vsize}(M)$ contractions. The bound is an upper
+bound on one reduction sequence; the theorem does not say the plain machine
+takes that many.
+
+\textbf{An instantiation is a machine step.} \lean{Mach.instStepG} pops
+$k$ argument pointers from the stack and writes the body's cells at the
+counter. A formal becomes its argument's pointer. Every other variable of
+the body becomes a pointer chosen by a map \lean{genv} to a cell already in
+the heap: a \emph{global}. The head becomes the body's root.
+
+\begin{theorem}[\lean{Mach.inst\_sound\_g}, \cmd{Ski/Inst.lean}]\label{thm:inst}
+Let a machine state $m$ read back as the term $t$. Suppose each variable $x$
+of the body outside $\vec x$ has $\lean{genv}\,x$ pointing to a cell that
+reads back as $\gamma\,x$, and the head of $m$ reads back as
+$(\abs\,\vec x\,\mathit{body})[\gamma]$. If the instantiation step takes $m$
+to $m'$, then $m'$ reads back as some $t'$ with $t \wred t'$.
+\end{theorem}
+
+\noindent The step never inspects what an argument points to: it moves
+pointers. A jet of this kind therefore cannot quote its arguments, which is
+the one rule the earlier papers of this program place on a
+runtime~\cite{DavisSKIjack}.
+
+\textbf{A jetted run proves evaluation up to weak reduction of the value.}
+A \emph{jetted run} (\lean{JSteps}) mixes machine transitions with
+instantiations, each carrying the two hypotheses of
+Theorem~\ref{thm:inst}.
+
+\begin{theorem}[\lean{Mach.jet\_run\_eval} and
+\lean{jet\_run\_shape}]\label{thm:jetrun}
+If a jetted run from the loaded term $t$ reaches a state that reads back as
+a weak head normal form $v$, then $t$ evaluates to some $v'$ with
+$v' \wred v$, and $v'$ has the head combinator and arity of $v$.
+\end{theorem}
+
+\noindent The theorems are in \cmd{Ski/Inst.lean} and \cmd{Ski/SmallLemma.lean}. The second clause follows from lean-ski's
+\lean{small\_lemma\_whnf}: a weak head normal form weakly reduces only to
+weak head normal forms with the same head and arity. It is what a
+statement needs. A composed statement asks that a term evaluate to $\Kc$;
+a jetted run that halts on $\Kc$ over the empty stack shows the unjetted
+value has head $\Kc$ and arity~$0$, hence is $\Kc$ (\lean{chead\_K}).
+
+\textbf{Residual jets keep counts; body-instantiating jets keep only
+values, up to weak reduction.} The two kinds must be told apart, because
+the proof uses body-instantiating jets and the copy strategy, the counted
+one, uses residual jets.
+
+A \emph{residual jet} keeps the contraction count exactly. For a jet root
+$g$ of arity $k$, Avon reduces $g\,X_1\cdots X_k$ over fresh atoms $X_i$ in
+the copy strategy, its reference (\S\ref{sec:runtime}), until the run halts, at an atom in head position or
+at a weak head normal form. The halting state is the residual $r(g)$ and
+the number of contractions is the cost $c(g)$. For any arguments, the copy
+strategy's reduction of $g\,a_1\cdots a_k$ performs the same $c(g)$
+contractions and reaches $r(g)[a_i/X_i]$, because a closed term cannot
+inspect its arguments: an argument is inert until it reaches the head, and
+the atom run halts exactly there. A residual jet instantiates $r(g)$ and
+charges $c(g)$. This argument is Avon's design and is tested, not
+mechanized~\cite{Avon,AvonRuntime}.
+
+A \emph{body-instantiating jet} writes the body and skips the pending
+redexes a residual keeps, such as the $(y\,z)$ that an $\Sc$ contraction
+leaves in an argument. It is correct up to weak reduction of the value and
+not up to count. The proof uses body instantiation, for two reasons. Its
+licence is Theorem~\ref{thm:inst}, which is proved. And rows are what a
+statement's public heights must hold, and body instantiation saved CPU rows
+on every statement we report (\S\ref{sec:eval}). The witness strategy
+therefore runs with residual jets off. A jetted witness differs from the
+plain one in its CPU rows and its memory table, and on those statements it
+has fewer CPU rows. A residual jet in a witness would
+need a genericity theorem and a row that writes the residual, and neither
+is built.
+
+%% ======================================================================
+\section{The runtime: one term, three strategies}\label{sec:runtime}
+
+\textbf{Avon runs one term under three strategies.} The \emph{copy}
+strategy is the reference:
+it reproduces the contraction counts published for the
+self-interpreter~\cite{Davis2027}, and residual jets may run in it because
+they keep those counts. The \emph{share} strategy is graph reduction with
+update in
+place, after Turner~\cite{Turner1979}; it is the fast path, and it runs
+templates, data jets and Poseidon2 natively. The \emph{witness} strategy
+executes
+lean-ski's transition relation literally over an append-only heap in the
+circuit's cell encoding and writes the CPU rows and the memory table. Its
+contraction counts equal the copy strategy's on plain runs, and its values
+equal
+both. The companion paper~\cite{AvonRuntime} gives the machine, the
+conformance contract among the strategies and their evaluation; here we
+need only what bears on the proof.
+
+\textbf{No fast path is trusted by a proof.} In the share strategy, two
+checks at load and one optional check at run time stand between a claimed
+acceleration and an answer.
+\begin{itemize}
+\item \emph{A template is kept only if abstracting its body gives back its
+  key.} A template is a list of formals and an open body, offered as the
+  meaning of a closed term, its key. At load, Avon abstracts the body over
+  the formals and keeps the template only if the result is the key; a body
+  that fails is refused and the term runs as plain $SKI$. By
+  Theorem~\ref{thm:beta} the instance is then a weak reduct of the key
+  applied to its arguments. A wrong producer of templates costs speed and
+  never an answer.
+\item \emph{A jet is its tree.} The program is matched against the jets'
+  terms tree for tree, by canonical identifiers that Avon assigns to the
+  jets' terms once; a digest takes no part in the match, for templates and
+  for residual jets alike. A term built to collide with a jet's digest
+  cannot pass for the jet.
+\item \emph{A fire can be compared with the unjetted run.} With
+  \cmd{-{}-jet-check=N}, Avon runs the jet's own term alongside every $N$th
+  fire, with jets off, and compares the two states as graphs.
+\end{itemize}
+The third check runs only under its flag. These checks license the share
+strategy, where the answer is what matters. They
+do not make the share strategy proved. Its reducer, and the C that matches
+and fires its jets, are trusted and tested. None of the three checks is an
+input to a proof. In the witness strategy the verifier checks the table, so
+a proof
+trusts no C in Avon: a wrong table fails the circuit.
+
+\textbf{Budgets are public.} A run put through the prover reports CPU
+rows, memory cells and, with jets, rows in two further private tables
+(\S\ref{sec:circuit}): the \emph{argument table}, POP, with one row per
+argument an instantiation pops, and the \emph{instance table}, INSTW, with
+one row per cell it writes. \cmd{avon witness} prints the three row counts
+separately. A composed
+statement with jets names four heights in a line \cmd{log R M Lp Li}. Avon
+pads its table to the statement's heights, never to the next power of two
+above the run, and refuses a run over any of the four. Under hiding, a
+height chosen from the run would publish the run's size. The verifier fixes
+the statement, the budgets and the templates' source before the witness
+exists.
+
+\textbf{On every statement tested, Avon's tables are byte-identical to the
+prover's.} The command
+\cmd{avon witness -{}-statement=PUBLIC -{}-jet-table=JETS WITNESS} loads
+the statement's heap with the witness's bits and region filled in, runs one
+jetted segment per public term, each to $\Kc$ over the empty stack, and
+writes the table. \cmd{make zk-jet-witness-check} runs this on lean-ski's
+statements \cmd{and}, \cmd{or} and \cmd{split8} and requires four things of
+each: that Avon's table is byte-identical to the one lean-ski's prover
+\cmd{ski-air} writes from the same witness; that lean-ski's Lean checker
+for jetted composed tables accepts it (\cmd{check-cj}, sound by
+\lean{checkCJ\_sound}); that \cmd{ski-air} proves it under hiding; and that
+the proof verifies from the public files alone. Avon draws no randomness
+for a proof. Its table has no blinding values; the prover adds them
+(\S\ref{sec:seed}).
+
+%% ======================================================================
+\section{The circuit: composed statements with jets}\label{sec:circuit}
+
+\subsection{Ten tables}
+
+The circuit \lean{compJAirs} joins two circuits lean-ski had proved
+separately: the composed circuit, which hides a witness, and a jet circuit
+that instantiates templates and hides nothing.
+Table~\ref{tab:tables} lists its ten tables.
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+table & height & private part \\
+\midrule
+CPU & $2^{R}$ & every column \\
+memory & $2^{L_m}$ & every column \\
+program & from the blank heap & none \\
+witness & $2^{9}$ & the cells \\
+segments & from the roots & none \\
+ROOTS, HDR, TMPL & from the jet table & the multiplicities \\
+POP & $2^{L_p}$ & every column \\
+INSTW & $2^{L_i}$ & every column \\
+\bottomrule
+\end{tabular}
+\caption{The ten tables of the composed circuit with jets. $R$, $L_m$, $L_p$
+and $L_i$ are the statement's, each in $[9,20]$.}\label{tab:tables}
+\end{table}
+
+\textbf{The CPU is 149 columns.} It carries the plain machine's 121 columns,
+ten for the jet, three blinding blocks of five columns each, and three for
+the restart between a statement's segments. Its new row kind, \cmd{INST},
+looks up the head in ROOTS and the jet's header in HDR, runs a chain of POP
+rows over the jet's arity and a chain of INSTW rows over its cell count,
+and sets the head to the body's root. POP has one row per popped argument
+and INSTW one per written cell; both chains are keyed by a row counter, so
+each instantiation's chains are its own.
+
+\textbf{ROOTS, HDR and TMPL are the public jet table.} The table comes from
+the compiler's own templates: each equation, each lifted $\lambda$-chain and
+each constructor. Each maximal closed subterm of a body is a global, a
+public cell of the loaded heap, so an instantiation writes only the body's
+open part. A \emph{root} is an address in the public heap whose term is a
+template's key. lean-ski leaves three kinds of template out of the jet
+table. An open template, with a variable outside its formals, makes no
+jet. Nor does a template that
+compiles to a bare $\Sc$, $\Kc$ or $\Ic$ (lean-ski's
+\lean{JetTable.isComb}, since 2026-10-11): its instantiation cost more rows
+than the machine's own step. An $\eta$-template, $\lambda\vec x.\,G\,\vec
+x$ with $G$ closed, compiles to $G$ itself and is never a root, since
+instantiating it rewrites $G\,\vec x$ to itself. Separately, the closure
+rule below drops a root or a global whose term reaches a private cell.
+Theorem~\ref{thm:sound} further requires
+each jet's arity and cell count to lie below $2^{24}$ and its operands to be
+small (\lean{jetFitB}). The verifier trusts none of the table: before it builds its
+preprocessed tables, its Lean check \lean{jetStmtC} recomputes the jet table
+from the verifier's source and the blank heap and compares.
+
+\textbf{Roots and globals read only public cells.} In the composed heap the
+private region is blank in the statement and filled by the prover, and the
+bits' encoding is public cells that point at private ones. A root or a
+global whose term reaches a private cell would mean one thing over the
+blank heap and another over the filled one, and a prover who chose the bits
+would change what a licensed jet computes. lean-ski's rule is on closures:
+every cell reachable from a root or a global lies outside the private
+addresses (\lean{publicB}), so the blank and the filled heap read the same
+term there (\lean{termAt\_public}), and a table \lean{jetStmtC} accepts
+licenses its roots over every filled heap (\lean{jetStmtC\_sound}). Avon's
+documents record that, without the rule, \cmd{split8}'s table licenses 47
+roots and 3 globals that reach a private
+cell. An instantiation's \emph{arguments} may point anywhere, the private
+region included: they are pointers on the stack, and Theorem~\ref{thm:inst}
+substitutes them as arguments.
+
+\subsection{Soundness and completeness of the AIRs}
+
+Write \lean{AcceptedP} for lean-ski's model of what an accepted proof
+gives: one table per AIR, each satisfying its constraints with Plonky3's
+selectors, the preprocessed tables the verifier's, every bus balanced, and
+the heights within bounds and two-adic.
+
+\begin{theorem}[\lean{compJExport\_sound},
+\cmd{Ski/Circuit/CompJFinal.lean}]\label{thm:sound}
+Let a statement have at least one public term, let \lean{jetStmtC} accept
+its jet table, and let the table's numbers fit (\lean{jetFitB}). If tables are
+\lean{AcceptedP} for AIRs whose normal forms are those of the statement's
+\lean{compJAirs}, then there are ten of them, and the memory table holds
+bits of the statement's shape and a region decoding to a witness $w$ such
+that every public term, applied to those bits and $w$, evaluates to $\Kc$.
+\end{theorem}
+
+\noindent The conclusion is the composed circuit's own
+(\lean{compExportG\_sound}), with jets: jets change the run and not the
+statement proved. \lean{predJExport\_sound} is the case of a predicate over
+$n$ literal bits.
+
+\begin{theorem}[\lean{compJ\_complete\_log}]\label{thm:complete}
+%
+Let $R, L_m, L_p, L_i \le 20$. Take a jetted run of the composed machine on
+literal bits and a well-formed region that lean-ski's \lean{AcceptsCJ}
+accepts: one segment per public term, each starting at its root over the
+public nil and halting with $\Kc$ at the head over the empty stack. Let its
+roots be licensed over the filled heap, its memory have exactly $2^{L_m}$
+cells whose pointers stay inside it, and the run end within $2^{R}$ rows,
+with pops and written cells that fit $2^{L_p}$ and $2^{L_i}$ rows. Suppose the
+statement has at most $2^{8}$ private cells and each of ROOTS, HDR and TMPL
+is nonempty and has at most $2^{27}$ rows. Then there are ten tables that
+are \lean{AcceptedP} for the statement's AIRs, at heights $2^{R}$,
+$2^{L_m}$, $2^{9}$ for the witness table, $2^{L_p}$ and $2^{L_i}$, whose
+program and segment tables are the public ones and which decode back to
+the memory and the run.
+\end{theorem}
+
+\noindent The theorem is in \cmd{Ski/Circuit/CompJComplete.lean}. It is
+completeness for runs that accept; it says nothing of a run that does not
+halt at $\Kc$.
+\lean{compJStmt\_complete\_log} replaces the licence hypothesis with
+acceptance by \lean{jetStmtC}.
+
+\subsection{Hiding the terminals: a blinding tree}\label{sec:tree}
+
+\textbf{An unblinded terminal leaks.} Published as it stands, a private
+table's terminal lets a verifier test a guessed witness. Eight tables have
+private terminals. The terminals of the program
+and segment tables are public. Those of the witness, CPU, memory, ROOTS,
+HDR, TMPL, POP and INSTW tables are functions of the run; the provider
+tables' multiplicities are a histogram of which root, jet and template cell
+was used how often.
+
+\textbf{A spanning tree of blinding messages hides them.} Each edge of a
+tree over the eight tables is a bus of its own carrying one uniform tuple
+of four field elements, sent positively from one end and negatively from
+the other. The tree is
+\[
+\mathrm{WIT} \,\text{---}\, \mathrm{CPU} \,\text{---}\, \mathrm{MEM},
+\qquad
+\mathrm{CPU} \,\text{---}\, \mathrm{POP} \,\text{---}\, \mathrm{INSTW}
+\,\text{---}\, \mathrm{TMPL} \,\text{---}\, \mathrm{HDR} \,\text{---}\,
+\mathrm{ROOTS},
+\]
+with seven edges. Any spanning tree would do; this one keeps the composed
+circuit's two edges and puts three blocks, not seven, on the widest table.
+
+\begin{theorem}[\lean{tree\_hides}, \cmd{Ski/ZK/Tree.lean}]\label{thm:tree}
+For a generic LogUp challenge $\theta$ (lean-ski writes $\beta$) and a
+tree of $n$ tables numbered so
+that each table's parent has a smaller number, let $x$ and $x'$ assign
+unblinded terminals to the tables with the same sum. Then over the $n-1$
+edge tuples, the published terminals under $x$ and under $x'$ are
+identically distributed: every event has the same count.
+\end{theorem}
+
+\noindent So the published terminals are uniform subject to their sum, and
+balance fixes the sum at minus the public terminals.
+
+\subsection{Honest-verifier zero knowledge}\label{sec:zk}
+
+\lean{transcript\_zkN} (\cmd{Ski/ZK/TranscriptN.lean}) turns
+Theorem~\ref{thm:tree} into a statement about transcripts for any number of
+blinded tables, and \lean{compJ\_transcript} is its instance for the tree
+above. Let $p$ be BabyBear's modulus, $Q = p^{4}$ the size of the challenge
+field, $N_R$ the number of the commitment scheme's random strings, and $\mu$
+the number of LogUp messages in the statement's tables.
+
+\begin{theorem}[\lean{compJ\_transcript}, \cmd{Ski/ZK/CompJ.lean}]\label{thm:zk}
+Suppose the prover's eight private tables balance with the public program
+and segment tables, and that before blinding each private table has at
+least one row, carries clear blinding flags, and, for ROOTS, HDR, TMPL, POP
+and INSTW, is zero in every column past its own AIR's width
+(\lean{UnblindedCJ}). Let \lean{pcs} be any function giving the commitment
+scheme's view and \lean{psim} any function of the challenges, the published
+terminals and a random string, such that for every tuple assignment and
+challenges each event's count over the $N_R$ strings under \lean{pcs} is
+within $\varepsilon$ of its count under \lean{psim}
+(\lean{PCSCloseN}). Then for every event $E$ on transcripts, the
+number of draws of two challenges, a commitment string and seven blinding
+tuples on which the real transcript satisfies $E$ and the number on which
+the simulated transcript does differ by at most
+\[
+  Q\,N_R\,Q^{7}\,p^{2} \;+\; Q\,N_R\,Q^{7}\,\mu \;+\; Q^{2}\,Q^{7}\,\varepsilon
+\]
+out of $Q^{2}\,N_R\,Q^{7}$ draws. The simulated transcript is built from
+the challenges, the public tables' terminals, the tree and \lean{psim}.
+\end{theorem}
+
+\noindent As fractions the three terms are $p^{2}/p^{4}$ for a non-generic
+$\theta$, $\mu/p^{4}$ for the draws on which the prover aborts, and
+$\varepsilon/N_R$ for the commitment scheme. The honest prover's tables
+meet the hypotheses on the tables (\lean{CRun.honest\_zk}).
+
+\textbf{The theorem is a simulation bound, and a zero-knowledge statement
+only under a further condition.} It bounds the distance between the real
+transcript and one simulated from any \lean{psim} that meets
+\lean{PCSCloseN}, over uniform challenges. It is a zero-knowledge statement,
+for an honest verifier, when \lean{psim} is fixed by the statement alone,
+before the witness. That condition is not in the theorem: \lean{psim} is an
+arbitrary parameter, and lean-ski's docstring states the condition in
+prose. The hiding of the committed traces is the hypothesis
+\lean{PCSCloseN}, not a conclusion.
+
+\textbf{The commitment hypothesis is met for a Lean model of the scheme.}
+\lean{compJ\_pcs} (\cmd{Ski/ZK/CompJInst.lean}) meets \lean{PCSCloseN} with
+$\varepsilon=0$ for a \emph{Lean model} of the hiding commitment scheme,
+\lean{pcsFri}, whose view is every
+group's openings, the quotient chunks, the codewords and FRI's messages,
+and for its simulator \lean{psimFri}.
+Its hypotheses are that the eight private tables satisfy their AIRs; that
+all ten tables have
+two-adic heights of at most $2^{25}$, the witness table $2^{9}$; that
+the query points $S$ of each table lie off its trace domain, with $2\lvert S\rvert+8$ at most the
+table's height; that the out-of-domain point $\zeta$ lies outside the base
+field and is generic; that the FRI challenge is generic; and that a
+parameter \lean{ncw} is at least four. By its name and use \lean{ncw}
+counts the masking codewords, but we did not trace its definition. That
+Plonky3's Rust implements the modelled scheme is outside Lean and unchecked
+by us.
+
+\textbf{Through Fiat--Shamir the proved bound is one-sided.}
+\lean{compJ\_fs\_open4ROMMC\_fri}, in \cmd{Ski/ZK/}\allowbreak\cmd{ROMMerkleIdxCJ.lean}, is a
+bound over four Fiat--Shamir rounds, in what lean-ski and Avon's documents
+call the
+programmable random-oracle model. Its conclusion is \emph{one-sided}: the
+count of an event on the
+real transcript is at most its count on the simulated one plus error
+terms. It is stated for an accepting jetted run within the statement's
+heights whose provider tables have at most $2^{24}$ rows, and it takes as
+hypotheses that the second and third commitments hide given their openings
+(\lean{ComHides}, \lean{ComPfHides}), bounds on the query sets, and a bound
+on the draws at which the hashed FRI challenge fails to be generic. We read
+\lean{compJ\_pcs}'s binders in full and this theorem's in part
+(\S\ref{sec:verification}). \S\ref{sec:limits} repeats these limits.
+
+\subsection{A data jet: Poseidon2 over BabyBear}\label{sec:p2}
+
+A supercombinator jet's contract is a term. A data jet names no term: its
+contract is a function on encoded data.
+
+\textbf{The contract and its implementation.} The jet is an atom $J$. Its
+contract takes a continuation $k$ and a \emph{comb} $\beta$ encoding 496
+bits, sixteen elements of 31 bits each, and hands $k$ the 496 bits of the
+permuted state:
+\[
+  J\,k\,\beta \;\to\; k\,b_1\cdots b_{496}.
+\]
+lean-ski builds an $SKI$ term \lean{Pcomb} and proves it implements this
+contract (\lean{Pcomb\_implements}): for every comb of 496 bits and every
+$k$, $\lean{Pcomb}\,k\,\beta$ weakly reduces to $k$ applied to the output
+bits. \lean{Pcomb} is built over the term \lean{P}, which maps an encoded
+state to the encoded permuted state; \lean{poseidon2\_implements} is the
+theorem for \lean{P} on states of sixteen canonical field elements, and
+\lean{P\_specN} extends it to any sixteen values below $2^{31}$. With any
+implementation in the jet's place, every reduction that uses the jet's rule
+is a plain weak reduction (\lean{DataJet.JSteps.close}, and
+\lean{DataJet.CSteps.close} for the comb contract). So if a verifier
+accepts under the jet, it also accepts as a closed $SKI$ term with
+\lean{Pcomb} in place of $J$ (\lean{DataJet.real\_of\_cjet}).
+
+\textbf{The machine's step.} The machine is lazy, so the jet does not
+decode $\beta$. \lean{P2Jet.p2Row} fires when the head is the atom $J$ with
+two arguments, $k$ and the address of the statement's comb: it reads the
+496 bits from their slots in the heap, each a $\Kc$ cell or an application
+of a $\Kc$ cell to an $\Ic$ cell (Avon and \cmd{ski-air} read a false bit
+only as the application of cell~0 to cell~1; \S\ref{sec:limits}), computes
+the outputs, and pushes 496
+stack cells for $k$, each pointing at the $\Kc$ slot or the $\Kc\,\Ic$ slot.
+The next head is $k$.
+
+\textbf{Nine AIRs.} The circuit \lean{compPAirs} has the composed
+circuit's five tables, its CPU carrying the jet's row, and four more. P2IN
+has one row per input bit and reads the bit's slot. P2OUT has one row per
+output bit, writes its stack cell and checks that the output elements are
+canonical. The Poseidon2 table has one row per permutation: lean-ski's
+documents give it 650 columns and 635 constraints of degree at most~3, and
+every row of a table satisfying its AIR has the permutation of its inputs
+as its outputs (\lean{p2\_sound\_row}). The ninth is a public level table
+whose multiplicities count the jet's calls, so the number of calls is
+public.
+
+\textbf{Statements and their theorems.} The statement \cmd{p2pre}~$h$ says:
+``I know sixteen 31-bit values whose Poseidon2 permutation begins with
+$h$.'' Its verifier is $\lambda\beta\,w.\;J\,\mathrm{CHECK}_h\,\beta$.
+\begin{itemize}
+\item \emph{Soundness} (\lean{p2preExport\_sound},
+  \cmd{Ski/P2PreSound.lean}). For $h$ below the modulus, if tables are
+  \lean{AcceptedP} for AIRs with the normal forms of \lean{compPAirs}~$h$,
+  then there are nine, and the 496 bits the memory table holds, read as
+  sixteen 31-bit values, permute to a state whose first element is $h$.
+  The values need not be canonical; their residues permute alike.
+\item \emph{Completeness.} The verifier accepts every preimage
+  (\lean{p2pre\_complete}, a theorem about the term), and an honest run
+  within the statement's heights has tables the nine AIRs accept, with the
+  level table of one call (\lean{compP\_complete\_log}).
+\item \emph{One call} (\lean{p2pre\_once}). Every accepted CPU table has
+  exactly one row with the jet's selector set. The public call count
+  therefore does not depend on the witness.
+\item \emph{Zero knowledge} (\lean{compP\_transcript},
+  \cmd{Ski/ZK/CompP.lean}). The statement of Theorem~\ref{thm:zk} holds
+  for the tree of six private tables and five tuples,
+  $\mathrm{WIT}\text{---}\mathrm{CPU}\text{---}\mathrm{MEM}$ and
+  $\mathrm{CPU}\text{---}\mathrm{P2IN}\text{---}\mathrm{P2OUT}\text{---}\mathrm{P2}$,
+  with the same hypotheses and the exponent $5$ in place of $7$. The honest
+  tables balance and carry clear flags (\lean{P2Run.honest\_zkP}), so they
+  meet its hypotheses.
+\end{itemize}
+
+\textbf{The specification is Poseidon2 itself.} The function the theorems
+are about, \lean{Poseidon2.permute}, is proved equal on every state of
+sixteen entries to the construction of the Poseidon2
+paper~\cite{Poseidon2} instantiated
+at width 16, 8 full and 13 partial rounds, and S-box $x^{7}$, with
+Plonky3's matrices and constants (\lean{permute\_plonky3}). Its round
+constants are the output of the Grain LFSR procedure of the Poseidon
+paper~\cite{Poseidon}, which Lean's kernel runs (\lean{rc\_grain}). The
+S-box
+is a bijection of the field (\lean{sbox\_bijective}), and both linear
+layers have two-sided inverses on vectors of sixteen elements below the
+modulus (\lean{ext\_inv}, \lean{int\_inv}). \S\ref{sec:limits} says what
+this leaves on Plonky3's word.
+
+\textbf{A hidden hand-off.} The statement \cmd{p2commit}~$c$~$\mathit{pat}$
+says: ``I know a value and randomness, eight 31-bit elements each, whose
+Poseidon2 compression is $c$, and whose 496 bits meet the pattern
+$\mathit{pat}$.'' The compression is the permutation truncated to eight
+elements. Two such statements over one $c$ pass a hidden value from one
+proof to the next.
+
+\begin{theorem}[\lean{p2commit\_chainB}, \cmd{Ski/P2Commit.lean}]\label{thm:chain}
+Let two statements pass lean-ski's chain check \lean{chainB}, and let
+tables be \lean{AcceptedP} for each statement's AIRs. Then the statements
+are \cmd{p2commit}~$c$~$\mathit{pat}_1$ and
+\cmd{p2commit}~$c$~$\mathit{pat}_2$ for one $c$; the second proof's memory
+holds bits whose commitment is $c$; and either those bits meet both
+patterns, or the openings the two memories encode are a collision of the
+compression.
+\end{theorem}
+
+\noindent The chain check \lean{chainB} requires both patterns to fix value
+bits only and both to keep the value canonical. The theorem uses the
+value-bits condition of the first pattern alone; the check imposes it on
+the second so that no stage publishes randomness bits. The collision named
+is the one
+the two proofs' tables encode, not merely one that exists, since every
+compression of sixteen elements to eight has collisions. That no efficient
+prover finds one is a computational assumption about Poseidon2 and is not
+formalized; nor is the commitment's hiding.
+
+\subsection{The prover's randomness}\label{sec:seed}
+
+Every secret draw of a proof comes from one 128-bit seed, fresh from the
+operating system for that proof and expanded by
+ChaCha20~\cite{Bernstein2008} into three streams: the LogUp blinding
+tuples, the Merkle leaf salts, and the random codewords that mask the
+committed polynomials. The transcript theorems count over uniform draws.
+\lean{transcript\_prg} (\cmd{Ski/ZK/PRG.lean}) carries any such bound to
+draws expanded from the seed, adding the generator's distinguishing
+advantage, under the hypothesis \lean{PRGClose}: that the generator fools
+the transcript's own tests, one per pair of challenges. That ChaCha20 does
+so for an efficient event is an assumption, and the resulting guarantee is
+computational. Avon supplies no randomness to a proof: its tables are
+unblinded, and the entropy that Avon logs as events for the programs it
+hosts never feeds the prover's seed.
+
+%% ======================================================================
+\section{Evaluation}\label{sec:eval}
+
+\textbf{Every figure in this section is copied from a document.} The
+sources are Avon's
+documents at commit \texttt{\avoncommit}, chiefly \cmd{docs/ZK-JETS.md},
+``Figures at the pin'' (its pin was then \texttt{\measurecommit}), or
+lean-ski's documents at
+\texttt{\leancommit} where the text says so. The figures of
+Tables~\ref{tab:rows}, \ref{tab:cost} and~\ref{tab:p2} were measured on
+2026-10-29 by \cmd{tests/paper\_a\_figures.sh} at lean-ski
+\texttt{\measurecommit}, on an Apple M4 Max, one job at a time, each capped
+at 4\,GB of resident memory; the \cmd{csplit8} rows come from a run on
+2026-10-30 capped at 16\,GB.
+
+\textbf{The figures were not measured again at the current pin.} Avon's
+pin has
+since moved to
+\texttt{\leancommit}. Avon's worklist records that at the new pin, locally,
+four of its five witness checks pass (the jetted, probed, composed-with-jets
+and Poseidon2 checks), and that the fifth, over lean-ski's corpus, verified
+every target up to one whose proof needs more than 4\,GB and is left to
+continuous integration. It does not record that the figures were measured
+again, and we did not measure them.
+
+\textbf{Each count belongs to one fixed witness.} The statements'
+witnesses in lean-ski's
+release are secret, so the script fixes its own: $a=b=100$ for
+\cmd{split8}, and $a=b=100$, $r=165$, seed~1 for \cmd{csplit8}. The heights
+are the release's, which hold every witness's run.
+
+\subsection{CPU rows and memory cells}
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{@{}llrrl@{}}
+\toprule
+statement & circuit & CPU rows & memory cells & heights \\
+\midrule
+\cmd{split8} & plain & 114{,}857 & 196{,}484 & $2^{17}\;2^{18}$ \\
+\cmd{split8} & jets, 1{,}328 instantiations & 9{,}823 & 70{,}874 &
+  $2^{17}\;2^{18}\;2^{14}\;2^{14}$ \\
+\cmd{csplit8} & plain & 354{,}799 & 572{,}975 & $2^{20}\;2^{20}$ \\
+\cmd{csplit8} & jets, 3{,}646 instantiations & 43{,}848 & 201{,}001 &
+  $2^{18}\;2^{19}\;2^{15}\;2^{16}$ \\
+\bottomrule
+\end{tabular}
+\caption{CPU rows and memory cells of the split predicates as proved
+statements, plain and with jets, for one witness each, at lean-ski
+\texttt{\measurecommit}. The POP and INSTW rows of the jetted runs are not
+recorded. Heights are CPU and memory, then POP and
+INSTW.}\label{tab:rows}
+\end{table}
+
+\textbf{The jetted verifier of \cmd{split8} needs $8.6\%$ of the plain
+run's CPU rows.} Table~\ref{tab:rows} gives 9{,}823 CPU rows against
+114{,}857, and 70{,}874 memory cells against 196{,}484. For \cmd{csplit8}
+the jetted run is 43{,}848 CPU rows against 354{,}799, which Avon's
+documents give as $12.4\%$, and 201{,}001 cells against 572{,}975. Its
+heights fall from $2^{20}\,2^{20}$, the cap, to $2^{18}\,2^{19}$. The split
+predicates are two statements from one compiler, and other predicates will
+differ.
+
+\textbf{``Rows'' here are CPU rows.} A jetted run also fills rows in two
+more private tables, the argument table POP and the instance table INSTW.
+The three public tables of the jet table, ROOTS, HDR and TMPL, have heights
+fixed by the statement and are not counted here.
+Each instantiation takes one POP row per argument and one INSTW row
+per written cell. \cmd{avon witness} prints those counts, and the figures
+script reads them, but \cmd{docs/ZK-JETS.md} records only the CPU rows and
+the instantiations of the runs in Table~\ref{tab:rows}; we found their POP
+and INSTW counts in no document. They are bounded by the heights: at most
+$2^{14}$ each for \cmd{split8}, and $2^{15}$ and $2^{16}$ for
+\cmd{csplit8}. For an earlier run, on 2026-10-11, lean-ski's
+\cmd{bench/plonky3/README.md} records all three tables: \cmd{split8} took
+11{,}166 CPU rows ($8.6\%$ of 129{,}964 plain), 7{,}154 POP rows and
+11{,}931 INSTW rows, and \cmd{csplit8} 118{,}221 CPU rows ($25.1\%$ of
+471{,}887 plain), 22{,}382 POP and 36{,}578 INSTW. Derived here from those
+recorded counts, and in no document: on that \cmd{split8} run the three
+tables together hold 30{,}251 rows, $23.3\%$ of the plain run's CPU rows.
+That run's witness is not the one of Table~\ref{tab:rows}; lean-ski's
+release table of the same date, with the same POP and INSTW counts, names
+$a=123$, $b=77$, $r=181$. The \cmd{csplit8} figures of 2026-10-11 are not
+reproduced for the witness above, and the two measurements differ in
+witness and in lean-ski commit.
+
+\textbf{The corpus figures count all three tables, so they are not
+comparable with the $8.6\%$.} lean-ski's \cmd{bench/plonky3/DESIGN.md}
+measures its corpus, without hiding, by one CPU row per transition or
+instantiation, one POP row per argument and one INSTW row per written
+cell. By that count, since 2026-10-11, a jetted run takes 27 to $30\%$ of
+the plain run's rows on the compiled corpus entries and on \cmd{3 sumto}. On
+the interpreted entries jets save little: 86 to $87\%$ of the plain count; it
+was 110 to $112\%$ before templates that compile to a bare $\Sc$, $\Kc$ or
+$\Ic$ stopped making jets.
+
+\subsection{What jets cost: time, proof size, verification}
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{@{}llrrrr@{}}
+\toprule
+statement & circuit & prove & proof (bytes) & verify & prover peak \\
+\midrule
+\cmd{split8} & plain & 10.06\,s & 815{,}677 & 2.19\,s & 1{,}616\,MB \\
+\cmd{split8} & jets & 11.66\,s & 1{,}112{,}988 & 2.68\,s & 1{,}952\,MB \\
+\cmd{csplit8} & plain & 60.99\,s & 944{,}999 & 3.92\,s & 6{,}684\,MB \\
+\cmd{csplit8} & jets & 71.16\,s & 1{,}222{,}022 & 4.79\,s & 7{,}915\,MB \\
+\bottomrule
+\end{tabular}
+\caption{Cost of the proofs of Table~\ref{tab:rows}, under hiding, at
+lean-ski \texttt{\measurecommit}. Verification is the command's wall
+clock and includes Lean's checks.}\label{tab:cost}
+\end{table}
+
+\textbf{Jets do not make these proofs faster.} \cmd{split8} proves in
+11.66\,s with jets against 10.06\,s without, and the gap held over three
+runs. Its CPU budget stays at $2^{17}$ with jets, and the jet circuit has
+ten tables to the plain circuit's five. \cmd{csplit8} proves in 71.16\,s
+against 60.99\,s. Earlier measurements, at other heights and commits, had
+\cmd{csplit8} at 26\,s with jets against 42\,s without; they are not
+reproduced at \texttt{\measurecommit}.
+The run that measured \cmd{csplit8} also measured \cmd{split8} at 10.80\,s
+plain and 12.45\,s jetted, $7\%$ over the day before, so the run-to-run
+spread is about that size. A prover's time follows the committed heights
+and the number and width of the tables, not the rows used: any saving in
+time can come only through the public heights.
+
+\textbf{Proofs grow, and verification is slower.} With jets the proof of
+\cmd{split8} is 1{,}112{,}988 bytes against 815{,}677, and that of
+\cmd{csplit8} 1{,}222{,}022 against 944{,}999. On lean-ski's release proofs,
+measured on 2026-10-04, Avon's documents give the growth as 26 to $36\%$.
+Each of the five added tables adds commitments and openings. Verification
+takes 2.68\,s against 2.19\,s for \cmd{split8} and 4.79\,s against 3.92\,s
+for \cmd{csplit8}. The jetted prover peaks at 7.9\,GB on \cmd{csplit8} and
+the plain one at 6.7\,GB.
+
+\textbf{The proof's check alone is not timed.} The verify times are the
+command's whole time and include Lean's checks of the statement and the jet
+table. \cmd{ski-air}'s own figure is for its verify step, which comprises
+Lean's comparison of the AIRs that \cmd{ski-air} exports with Lean's own,
+the verifier's setup, and the check of the proof:
+1.19\,s for \cmd{split8} with
+jets and 3.09\,s for \cmd{csplit8} with jets. How much of the slowdown is
+the proof and how much is Lean is not measured.
+
+\subsection{The Poseidon2 jet}
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+statement & CPU rows & memory cells & prove & proof & prover peak \\
+\midrule
+\cmd{p2pre}, vectors 0--2 & 1{,}303--1{,}327 & 9{,}480--9{,}492 &
+  1.40--1.42\,s & 1.20--1.21\,MB & 692--693\,MB \\
+hand-off, stage 1 & 13{,}991 & 37{,}232 & 2.35\,s & 1{,}260{,}798\,B & 694\,MB \\
+hand-off, stage 2 & 13{,}156 & 34{,}842 & 2.36\,s & 1{,}261{,}630\,B & 694\,MB \\
+\bottomrule
+\end{tabular}
+\caption{Statements with the Poseidon2 jet, one jet call each, at lean-ski
+\texttt{\measurecommit}.}\label{tab:p2}
+\end{table}
+
+\textbf{In $SKI$, one permutation takes 962 to 981 million contractions
+under graph reduction.}
+lean-ski's term \lean{P} has 12{,}370{,}891 nodes as a tree. Applied to
+Plonky3's three test vectors and reduced by Avon's graph reduction, it
+takes 968{,}992{,}246, 962{,}192{,}547 and 980{,}820{,}715 contractions, in
+16.6 to 17.0\,s and under 70\,MB. (An earlier 10.4\,s is not reproduced at
+\texttt{\measurecommit}.) This is the share strategy, the fast one. The
+contractions alone are far past the $2^{20}$ cap on rows.
+
+\textbf{With the jet, one permutation is one CPU row and 993 rows in the
+jet's own tables:} 496 rows in P2IN, 496 in P2OUT, and one in the Poseidon2
+table. This count covers the CPU and the jet's three private tables. It
+leaves out the 496 stack cells the call writes to the memory table and the
+public level table, whose 512 rows are fixed. The $8.6\%$ of \cmd{split8}
+counts CPU rows only, so the two are counted differently.
+
+\textbf{The whole statement is small.} \cmd{p2pre}~$h$ runs in 1{,}303 to
+1{,}327 CPU rows, besides those 993, and 9{,}480 to 9{,}492 memory cells
+over the three vectors (Table~\ref{tab:p2}); lean-ski's documents give
+1{,}303 CPU rows for vector~1. It proves in 1.40 to 1.42\,s with a proof of
+1.20 to 1.21\,MB. The verify command takes 3.66 to 3.69\,s with Lean's
+checks of the statement; of that, \cmd{ski-air}'s verify step, which
+comprises Lean's comparison of the exported AIRs with its own and the check
+of the proof, takes 1.83 to 1.84\,s. Avon's table for each statement is
+byte-identical to \cmd{ski-air}'s, and \cmd{ski-air} proves Avon's table
+(\cmd{make p2-witness-check}).
+
+\textbf{The hidden hand-off.} lean-ski's two-stage demonstration commits to
+one value. Stage~1 discloses one value element, in 13{,}991 CPU rows and
+37{,}232 memory cells; stage~2 proves that another is odd, in 13{,}156 CPU
+rows and 34{,}842 cells. Each stage calls the jet once; they prove in
+2.35\,s and 2.36\,s. \cmd{ski-air compp-chain} verifies the two proofs as a
+chain, the check Theorem~\ref{thm:chain} is about. Avon's tables are
+byte-identical to \cmd{ski-air}'s for both stages.
+
+\textbf{Two jet calls in one statement.} The statement \cmd{p2chain}~$h$
+(``sixteen 31-bit values whose permutation, permuted again, begins with
+$h$'') calls the jet on the comb and then on the first call's outputs, on
+the stack. Avon's documents and lean-ski's record 1{,}317 CPU rows, 2 calls
+and 9{,}985 memory cells, proved in 1.44 to 1.48\,s and verified in
+1.89\,s.
+
+The provenance of those figures is thinner than the others'. The statement
+does not exist at lean-ski \texttt{\measurecommit}: it arrived with
+lean-ski change \#65, to which Avon's worklist attributes the figures, and
+Avon's Poseidon2 check skips it at earlier pins. No document gives the
+exact commit measured or a reliable date; both repositories first record
+the figures on 2026-10-30. Nor does any say what the 1.89\,s covers. The
+figures are not among the script's.
+
+At the pin lean-ski proves three things of the statement: that it is sound
+(\lean{p2chainExport\_sound}); that every accepted table has exactly two
+jet rows (\lean{p2chain\_twice}); and that the circuit is complete for it
+(\lean{compPChain\_complete\_log}).
+
+\subsection{Refusals}
+
+\textbf{The composed circuit with jets.} In \cmd{make zk-jet-witness-check},
+Avon and \cmd{ski-air} each refuse a wrong witness, the one the check names \cmd{clear}
+and a non-Boolean one. \cmd{check-cj} rejects a forged region's table, and
+\cmd{ski-air} does not prove it. Avon and \cmd{ski-air} both refuse a POP
+budget below the run's pops. lean-ski's own tests also refuse a wrong
+budget and an unbalanced blinding tree.
+
+\textbf{Poseidon2.} A wrong preimage is refused, and so are two forgeries
+that run a bad witness with the honest outputs. The verifier's failing
+branch hands the remaining arguments to a term that absorbs them and never
+reaches $\Kc$ (\lean{thetaK\_not\_K}), so a wrong preimage is not rejected
+by a short run: test vector~0 with its first bit flipped runs 250{,}010 CPU
+rows and 138{,}342 memory cells before \cmd{ski-air} stops it at the
+statement's heights. A prover with a wrong witness pays the whole budget to
+learn that.
+
+\subsection{The same licence outside the proof}
+
+Theorem~\ref{thm:beta} also licenses the share strategy's templates
+(\S\ref{sec:runtime}), and two results from the companion
+paper~\cite{AvonRuntime} show what it buys there. The SKIjack-0 front end
+compiles itself in 21.2 million steps with templates against 307.0 million
+as plain $SKI$, every compiled name's hash unchanged. On five of the
+Reduceron's benchmarks, with templates, data jets and one-step unfolding of
+the fixed-point combinator, Avon takes 1.47 to 2.67 times the Reduceron's
+published time~\cite{NaylorRunciman2012}, 2.08 by geometric mean. Per step
+it keeps the Reduceron's pace; the gap is that it takes more steps. These
+are figures for the share strategy from Avon's \cmd{BENCHMARK.md}, measured on
+2026-10-04 and earlier, and none of them enters a proof.
+
+%% ======================================================================
+\section{Limits}\label{sec:limits}
+
+\textbf{Assumed, not proved.}
+\begin{itemize}
+\item \emph{Acceptance:} that a proof the verifier accepts gives tables
+  the AIRs accept. This
+  rests on the soundness of FRI~\cite{BenSassonEtAl2018} and of the
+  commitment scheme, on Merkle binding, and on
+  Fiat--Shamir~\cite{FiatShamir1986} soundness. Of the last, lean-ski
+  proves one step, a count for the LogUp round: over the hash's answers,
+  how often tables that do not balance pass the LogUp check
+  (\lean{logup\_fs}). The rest is assumed. Every soundness theorem in
+  this paper has \lean{AcceptedP} as a hypothesis.
+\item \emph{Hiding:} that every commitment but the first hides.
+  lean-ski proves a
+  one-sided simulation bound through four Fiat--Shamir rounds, in what it
+  and Avon's documents call the
+  programmable random-oracle model, for the circuits with jets and with
+  Poseidon2 (\lean{compJ\_fs\_open4ROMMC\_fri},
+  \lean{compP\_fs\_open4ROMMC\_fri}; \S\ref{sec:zk}), deriving only the first
+  commitment's
+  hiding and taking the others' as hypotheses. Avon's documents record that
+  a further theorem meets all their hypotheses at once. In that theorem,
+  by lean-ski's own note, the second and third commitments are salts,
+  which ``hide and bind nothing,'' where Plonky3 commits by Merkle trees,
+  and one salt stands in for Plonky3's salt per matrix. So it shows the
+  hypotheses consistent, not that Plonky3 meets them.
+\item \emph{Randomness:} that ChaCha20 is pseudorandom, as
+  \lean{PRGClose} states it. A single key search
+  costs $2^{128}$, and a batch search over $N$ proofs, whose opened salts
+  are known ChaCha20 output, about $2^{128}/N$.
+\item \emph{The hand-off:} that no efficient prover finds a collision of the
+  Poseidon2 compression, and that the commitment hides its value.
+\end{itemize}
+
+\textbf{Zero knowledge is honest-verifier, and conditional.}
+Theorem~\ref{thm:zk} and its
+Poseidon2 instance count over uniform challenges. Each bounds the distance
+to a simulation built from a parameter \lean{psim}; that \lean{psim} is
+fixed by the statement before the witness is a condition outside the
+theorem. \lean{compJ\_pcs} meets the commitment hypothesis for a Lean model
+of the scheme, under conditions on the opening points and challenges
+(\S\ref{sec:zk}); that Plonky3's scheme is that model is not proved. The
+Fiat--Shamir bounds \lean{compJ\_fs\_open4ROMMC\_fri} and
+\lean{compP\_fs\_open4ROMMC\_fri} are one-sided: the real transcript's count
+is bounded by the simulated one's plus an error, and the converse
+inequality is not stated.
+
+\textbf{Public heights reveal an upper bound on the run's size.} This is by
+design: the alternative, heights chosen from the run, reveals more. The
+number of jet calls in a Poseidon2 statement is public too.
+
+\textbf{Jets cost proof size and time} (\S\ref{sec:eval}). Proofs of the
+two split statements grow (Table~\ref{tab:cost}; 26 to $36\%$ on the
+release proofs of 2026-10-04), verification is slower, and proving is not
+faster at the heights measured. The CPU is 149
+columns wide, and eight blinded tables take seven tuples and ten more
+blinding blocks than the composed circuit. The saving is in CPU rows; a
+jetted run adds POP and INSTW rows, which the measurements at
+\texttt{\measurecommit} do
+not record. The saving in CPU rows is one
+measurement on two statements from one compiler.
+
+\textbf{The closure rule narrows the jets.} A root whose term reaches a
+private cell is not licensed. Avon's documents record that on the composed
+heaps the rule drops 47 of 5{,}650 roots on \cmd{split8} and 71 of 15{,}658
+on \cmd{csplit8}. A hidden term runs unjetted: jetting hidden code is not a
+goal.
+
+\textbf{Witnesses of terms with atoms.} Plain witnesses of open terms are
+built. An atom is an open-term variable, and a table lean-ski's checker
+accepts proves head reduction of the term for every value of its atoms
+(\lean{Air.checkOA\_close}). Avon's worklist records that its witness check
+ran five open terms through that checker and passed at lean-ski
+\texttt{b4ba210} on 2026-10-30. At the current pin, \texttt{\leancommit},
+that check did not complete locally (\S\ref{sec:eval}), so the open terms'
+status there rests on continuous integration, whose result the documents do
+not record.
+Only plain witnesses take atoms: jetted and probed witnesses still refuse
+them.
+
+\textbf{The numeral operations have no witness rows.} The share strategy
+holds
+Scott numerals as machine words and runs their arithmetic natively; a
+witness has no cell for a word. On the split statements the operations
+would not fire anyway. Avon's measurement records no firing on
+\cmd{split8} and one firing in a run of 4{,}081
+contractions on \cmd{csplit8}. That statement's knapsack sum is a chain of
+pending
+additions, and its comparison is not among the operations whose terms Avon
+fixes and recognizes. Word
+cells would need a rule that evaluates pending arithmetic over words and a
+comparison from that fixed set; Avon's \cmd{ZK-WORDS.md} designs them, and
+nothing in it
+is built.
+
+\textbf{Of the data jets, only Poseidon2 has witness rows.} The numeral and
+constructor jets of the share strategy and the one-step unfolding of the
+fixed-point
+combinator have none. Their licences are proved for the share strategy in
+Avon's
+own Lean development, which the companion paper reports~\cite{AvonRuntime}:
+each word operation's term computes its function, and the unfolding's
+simulation holds with the fixed-point combinator a jet at the compiler's
+recursion sites. The word cells and the unfolding's row are not built.
+
+\textbf{What the Poseidon2 specification rests on.} \lean{Poseidon2.permute}
+is proved to be the construction of the Poseidon2 paper at Plonky3's
+parameters, with
+Grain's round constants. Two choices rest on Plonky3's word: the internal
+diagonal, which Plonky3 chose by a search for cheap multiplication, and
+that its matrices meet that paper's security conditions. The matrices and
+constants were read from Plonky3's source.
+
+\textbf{The permutations in the prover and in Avon are untrusted, and
+Plonky3's is tied to the specification by three test vectors only.}
+A wrong output in either fails the circuit,
+which costs completeness and never soundness. The three vectors are
+checked by Lean's kernel
+(\lean{permute\_matches}). Avon's C is printed from a Lean program proved
+equal to the specification, under C's 64-bit unsigned arithmetic, on every
+state of sixteen \cmd{uint32\_t} values (Avon's \lean{AvonP2.permuteC}, in
+\cmd{lean/P2Prog.lean}); what stays trusted there is the printer and C's
+unsigned arithmetic. Avon and \cmd{ski-air} read a false bit only as an
+application of cell~0 to cell~1, which is narrower than \lean{p2Row}; that
+costs completeness only.
+
+\textbf{The share strategy's reducer is not proved.} That reducer is never
+an
+input to a proof. It is trusted and tested, and so is the C that matches
+and fires its jets. The jets' terms are proved, as are Lean models of their
+C~\cite{AvonRuntime}; the reducer agrees with the witness strategy on every
+test.
+
+\textbf{The residual-jet argument is not mechanized.} The claim of
+\S\ref{sec:licence} that residual jets keep the copy strategy's counts
+exactly is
+argued and tested; no Lean theorem states it.
+
+\textbf{The implementation under the theorems is checked by comparison.}
+The theorems are about AIRs as Lean data. The prover's Rust AIRs are
+compared with Lean's, constraint for constraint and preprocessed row for
+row, on every verification; that comparison and the Lean statement check
+are part of the verifier, and their code is trusted as the verifier's is.
+
+\textbf{Some checks run only in continuous integration or by hand.} Avon's
+documents record that checks needing lean-ski run
+weekly against the pin and that one of them, over lean-ski's whole corpus,
+could not be completed locally at the pin within 4\,GB. The figures
+script is a measurement, not a check, and runs by hand.
+
+%% ======================================================================
+\section{Related work}\label{sec:related}
+
+\textbf{Zero-knowledge virtual machines and their precompiles.} The
+supercombinator jet differs in kind from a precompile: one row kind and one
+theorem cover every jet in the statement's jet table, so adding a function
+adds no circuit and no proof. The exclusions are those of
+\S\ref{sec:circuit}: open templates, bare combinators, $\eta$-templates,
+roots that reach private cells, and jets that do not fit. Systems
+such as RISC Zero~\cite{RiscZero} and SP1~\cite{SP1} prove the execution of
+a conventional instruction set and accelerate costly operations, hashes
+above all, with precompiles: dedicated circuits joined to the CPU's.
+Cairo~\cite{Cairo} has builtins of the same kind. Jolt~\cite{Jolt} takes
+another route, building its virtual machine on lookup arguments, and we do
+not class it with the precompile designs. In the precompile designs, as we
+understand
+them, a precompile is a circuit with its own correctness argument. Our
+Poseidon2 jet is itself a per-operation precompile in this sense, with its
+contract, its $SKI$
+implementation and its table all proved in one development.
+We make no measured comparison with these systems, and
+our descriptions of them are general and unchecked against their sources.
+
+\textbf{Nock and Urbit's jets.} Nock~\cite{Nock4K} is a combinator
+calculus whose reference runtime~\cite{Davis2025} recognizes known formulas
+and runs native code in their place. That agreement of formula and native
+code is tested at most, not proved, is \S\ref{sec:intro}'s point.
+A Nock formula can inspect its subject, so
+its cost depends on its data. A closed $SKI$ term cannot inspect its
+arguments, which is what lets a jet's licence be a theorem about the term
+alone.
+
+\textbf{Combinator machines.} Turner's extended combinator
+set~\cite{Turner1979} and SKIM's
+microcode~\cite{ClarkeEtAl1980,StoyeClarkeNorman1984} match a term against
+a table of known combinators and run native code for it. Template
+instantiation is the Reduceron's~\cite{NaylorRunciman2010,NaylorRunciman2012},
+and the supercombinator is Hughes's~\cite{Hughes1982}. We inherit all of
+it. The theory of weak reduction and abstraction we use is
+textbook~\cite{HindleySeldin2008}. What we claim is narrow: the
+instantiation step has a mechanized licence, and that licence is carried
+into a zero-knowledge circuit. We know of no earlier work that does either,
+and we made no search of prior art.
+
+\textbf{Certified compilation and proof-carrying code.}
+CompCert~\cite{Leroy2009} and CakeML~\cite{KumarEtAl2014} prove a compiler
+correct once, for all programs. Proof-carrying code~\cite{Necula1997} ships
+a proof with each program for the consumer to check. Our licence sits
+between them. Theorem~\ref{thm:beta} is proved once, like a compiler
+theorem, and it is about the compiler's abstraction algorithm and not about
+the compiler. Each template is then checked at load, like carried code, by
+recomputing its key. The compiler that produced the templates is untrusted.
+
+\textbf{This program.} The SKIjack paper~\cite{DavisSKIjack} fixes the
+compiler's output discipline, which makes a compiled term the key a
+virtual machine matches on, and argues that a jet may never quote for a
+running term. The self-interpreter paper~\cite{Davis2027} supplies the
+measured cost of interpretation in $SKI$ that a proof would otherwise pay
+row by row, and the impossibility of quotation inside the calculus, after
+Jay and Given-Wilson~\cite{JayGivenWilson2011}, on which the residual-jet
+argument leans. The companion paper~\cite{AvonRuntime} describes the
+runtime and the Lean proofs of the share strategy's jets.
+
+%% ======================================================================
+\section{Verification}\label{sec:verification}
+
+\textbf{Commits.} We read the Avon documents, scripts and Lean files at
+Avon \texttt{\avoncommit}, and lean-ski's theorem statements at
+commit \texttt{\leancommit}, the commit Avon pins. The measurements fall in
+five groups, by where the documents place them.
+\begin{itemize}
+\item Tables~\ref{tab:rows}, \ref{tab:cost} and~\ref{tab:p2}, the wrong
+  preimage and Poseidon2 in $SKI$: lean-ski \texttt{\measurecommit},
+  2026-10-29 and 2026-10-30.
+\item The introduction's 129{,}965, 129{,}957 and 471{,}888 CPU rows, and
+  the 26\,s with jets against 42\,s without for \cmd{csplit8}:
+  fixed-witness runs of
+  2026-09-29 to 2026-10-02, at earlier lean-ski commits.
+\item The three-table counts for the split statements and the corpus
+  percentages: 2026-10-11, from lean-ski's \cmd{bench/plonky3} documents;
+  the proof growth of 26 to $36\%$: 2026-10-04. The root counts in
+  \S\ref{sec:limits} (47 of 5{,}650; 71 of 15{,}658) are from the same
+  tables of 2026-10-11.
+\item \cmd{p2chain}: lean-ski change \#65 or later, past
+  \texttt{\measurecommit},
+  where the statement does not exist. Avon's worklist attributes the
+  figures to that change; no document gives the exact commit or a reliable
+  date (both repositories first record the figures on 2026-10-30), nor what
+  the verify time covers.
+\item The figures for the share strategy in \S\ref{sec:eval}: Avon's
+  \cmd{BENCHMARK.md} and design notes, 2026-10-04 and earlier. The count of
+  numeral operations (one firing in 4{,}081 contractions): Avon's
+  \cmd{ZK-WORDS.md}, 2026-10-29.
+\end{itemize}
+
+\textbf{Proved.} Table~\ref{tab:map} maps each theorem-backed claim to its
+Lean name. Each name was located at the pin and its binders read; the
+statements in \S\ref{sec:licence} and \S\ref{sec:circuit} paraphrase the
+binders, not the docstrings. Avon's documents state that the theorems
+of the jet circuit rest on Lean's axioms \lean{propext} and
+\lean{Quot.sound} only; we did not run lean-ski's axiom audit.
+
+\begin{table}[ht]
+\centering
+\footnotesize
+\begin{tabular}{@{}p{0.25\textwidth}p{0.25\textwidth}p{0.43\textwidth}@{}}
+\toprule
+theorem & module (\cmd{Ski/}) & statement, in one line \\
+\midrule
+\lean{absN\_beta\_close} & \cmd{Abs} &
+  a compiled supercombinator on all its arguments weakly reduces to its body \\
+\lean{absN\_beta\_count} & \cmd{Transfer} &
+  that reduction has a path of at most $3^{k}\cdot\mathrm{vsize}$ steps \\
+\lean{Mach.inst\_sound\_g} & \cmd{Inst} &
+  an instantiation's state reads back as a weak reduct of the state before \\
+\lean{Mach.jet\_run\_eval} & \cmd{Inst} &
+  a jetted run to a WHNF $v$ proves evaluation to some $v' \wred v$ \\
+\lean{jet\_run\_shape} & \cmd{SmallLemma} &
+  and $v'$ has $v$'s head and arity \\
+\lean{jetStmtC\_sound} & \cmd{JetPublic} &
+  an accepted jet table licenses its roots over every filled heap \\
+\lean{compJExport\_sound} & \cmd{Circuit/CompJFinal} &
+  accepted tables hold bits and a witness making every term evaluate to $\Kc$ \\
+\lean{compJ\_complete\_log} & \cmd{Circuit/}\allowbreak\cmd{CompJComplete} &
+  a jetted run within the heights, each segment halting at $\Kc$, has tables the AIRs accept \\
+\lean{tree\_hides} & \cmd{ZK/Tree} &
+  a blinding tree's published terminals depend only on their sum \\
+\lean{transcript\_zkN} & \cmd{ZK/TranscriptN} &
+  real and simulated transcripts are close, for any \lean{psim} meeting \lean{PCSCloseN} \\
+\lean{compJ\_transcript} & \cmd{ZK/CompJ} &
+  its instance for eight private tables and seven tuples \\
+\lean{Pcomb\_implements} & \cmd{ZK/Poseidon2SKI} &
+  \lean{Pcomb} implements the comb contract $J\,k\,\beta \to k\,b_1\cdots b_{496}$ \\
+\lean{poseidon2\_implements} & \cmd{ZK/Poseidon2SKI} &
+  \lean{P} maps an encoded canonical state to its encoded permutation \\
+\lean{P\_specN} & \cmd{ZK/Poseidon2SKI} &
+  the same for any sixteen values below $2^{31}$ \\
+\lean{p2preExport\_sound} & \cmd{P2PreSound} &
+  accepted tables hold a preimage of a state beginning with $h$ \\
+\lean{p2pre\_complete} & \cmd{P2Complete} &
+  the verifier of \cmd{p2pre}~$h$ accepts every preimage \\
+\lean{compP\_complete\_log} & \cmd{Circuit/}\allowbreak\cmd{CompPCompleteFinal} &
+  an honest run of \cmd{p2pre}~$h$ has tables the nine AIRs accept \\
+\lean{p2pre\_once} & \cmd{P2Once} &
+  every accepted CPU table has exactly one jet row \\
+\lean{compP\_transcript} & \cmd{ZK/CompP} &
+  the same bound for six private tables and five tuples \\
+\lean{honest\_zkP} & \cmd{ZK/CompPHonest} &
+  the honest tables balance and carry clear blinding flags \\
+\lean{permute\_plonky3} & \cmd{ZK/Poseidon2Generic} &
+  the specification is the paper's construction at Plonky3's parameters \\
+\lean{rc\_grain} & \cmd{ZK/Poseidon2Grain} &
+  the round constants are the Grain procedure's output \\
+\lean{sbox\_bijective} & \cmd{ZK/Poseidon2Inv} &
+  $x \mapsto x^{7}$ is a bijection of BabyBear \\
+\lean{p2commit\_chainB} & \cmd{P2Commit} &
+  two proofs passing \lean{chainB} give bits meeting both patterns, or an encoded collision \\
+\lean{transcript\_prg} & \cmd{ZK/PRG} &
+  a transcript bound carries to seeded draws under \lean{PRGClose} \\
+\lean{checkOA\_close} & \cmd{AirCheckOpen} &
+  an accepted open table proves head reduction for every value of the atoms \\
+\bottomrule
+\end{tabular}
+\caption{Theorem-backed claims and their Lean names at lean-ski
+\texttt{\leancommit}.}\label{tab:map}
+\end{table}
+
+\textbf{Other names whose binders were read.} These appear in the text
+and not in Table~\ref{tab:map}; each was located at the pin and its
+statement read: \lean{predJExport\_sound},
+\lean{compJStmt\_complete\_log}, \lean{compExportG\_sound},
+\lean{checkCJ\_sound}, \lean{termAt\_public}, \lean{chead\_K},
+\lean{small\_lemma\_whnf}, \lean{Air.air\_sound},
+\lean{DataJet.JSteps.close}, \lean{DataJet.CSteps.close},
+\lean{CRun.honest\_zk}, \lean{compJ\_pcs}, \lean{logup\_fs},
+\lean{p2\_sound\_row}, \lean{ext\_inv}, \lean{int\_inv},
+\lean{permute\_matches}, \lean{thetaK\_not\_K},
+\lean{p2chainExport\_sound}, \lean{p2chain\_twice} and
+\lean{compPChain\_complete\_log}; and the definitions \lean{AcceptedP},
+\lean{PCSCloseN}, \lean{UnblindedCJ}, \lean{AcceptsCJ}, \lean{EvalRel},
+\lean{chainB}, \lean{jetFitB}, \lean{JetTable.isComb} and
+\lean{P2Jet.p2Row}.
+
+\textbf{Names read in part.} \lean{compJ\_fs\_open4ROMMC\_fri} has several
+pages of binders: we read its conclusion, which is the one-sided inequality
+of \S\ref{sec:zk}, and the hypotheses that section names, and skimmed the
+rest. Of \lean{compP\_fs\_open4ROMMC\_fri} we read the docstring (``one
+direction''), the shape of the conclusion and the hypotheses on the call
+count and the commitments. Of \lean{publicB} we read the definition's
+signature and its soundness lemma. \lean{AvonP2.permuteC} is Avon's, in
+\cmd{lean/P2Prog.lean}; we read its signature only. What Avon's documents
+say of lean-ski's theorem that meets the Fiat--Shamir hypotheses at once
+(\S\ref{sec:limits}) is reported on their authority.
+
+\textbf{Independent readings.} After the first draft, two separate
+reviewing sessions compared the paper with the binders of the theorems
+named in the sections they checked, at the pin. Corrections from both are
+applied in this text. Their own checks are not reproduced here.
+
+\textbf{Assumed.} The items under ``Assumed, not proved'' in
+\S\ref{sec:limits}: that an accepted proof yields accepted tables, the
+hiding of commitments, ChaCha20's pseudorandomness, and the binding and
+hiding of the Poseidon2 commitment.
+
+\textbf{Measured.} Every figure in \S\ref{sec:intro} and \S\ref{sec:eval},
+by the five groups above. Those of the first group come from
+\cmd{tests/paper\_a\_figures.sh}, as \cmd{docs/ZK-JETS.md} records its
+output. The script prints the Avon commit it ran at and the POP and INSTW
+counts of the jetted runs, and the document records neither. Two figures
+are derived here by arithmetic from recorded ones. The 993 rows of the
+Poseidon2 jet's own tables are $496+496+1$: one row per input bit, one per
+output bit and one per permutation. The $23.3\%$ of \S\ref{sec:eval} is
+$11{,}166+7{,}154+11{,}931 = 30{,}251$ rows over 129{,}964, all four
+operands from lean-ski's \cmd{bench/plonky3/README.md}.
+
+\textbf{Argued or tested, not mechanized.} The residual-jet count argument
+of \S\ref{sec:licence}; the agreement of Avon's strategies; the share
+strategy's
+reducer and the C of its jets; the refusals of \S\ref{sec:eval}, which are
+test outcomes.
+
+\textbf{How this text was written.} The Claude Fable author wrote this
+paper from the repositories' documents and the Lean theorem statements
+named above, following an outline by N.~E.~Davis. That author ran none of
+the measurements, re-ran none of the proofs, built neither repository, and
+read no Lean proof, only statements. No search of prior art was made.
+Where the outline and the repositories disagreed, the text follows the
+repositories. Bibliographic entries that could not be copied from an
+existing bibliography of this program are marked unchecked in
+\cmd{refs.bib} and must be verified before submission.
+
+\bibliographystyle{plainnat}
+\bibliography{refs}
+
+\end{document}

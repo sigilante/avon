@@ -12,6 +12,13 @@ Avon also supports a "solid-state" event loop: a kernel with persistent state, u
 
 Avon was inspired by [Urbit](https://urbit.org), [NockApp](https://github.com/nockchain/nockchain/tree/master/crates/nockapp), and [PLAN](https://github.com/sol-plunder/reaver).  The underlying $SKI$ work was originally inspired by Stephen Wolfram's [_Combinators:  A Centennial View_](https://writings.stephenwolfram.com/2020/12/combinators-a-centennial-view/) and Raymond Smullyan's _To Mock a Mockingbird_.
 
+## Papers
+
+Two papers describe Avon.  Both are drafts, written from this repository's documents and Lean files; each ends with a section that says what was proved, what was tested, what was measured and at which commit, and what was not checked.
+
+- **[Avon: A Runtime for the Pure Combinator Calculus in Which Every Acceleration Carries a Licence](docs/papers/avon-runtime/main.pdf)** ([source](docs/papers/avon-runtime/main.tex)).  The systems paper: one machine with copy, share and witness modes under a stated conformance contract; the licence each acceleration carries, and which licences are Lean theorems, which are checks at load and which are tests; templates from three producers under one check; the interpreter jet with exact fuel; and the measurements.
+- **[Jets You Can Prove: Licensed Acceleration for a Zero-Knowledge Combinator Machine](docs/papers/jets-you-can-prove/main.pdf)** ([source](docs/papers/jets-you-can-prove/main.tex)).  With [lean-ski](https://github.com/sigilante/lean-ski): one theorem licenses every supercombinator jet inside a zero-knowledge proof of an $SKI$ run; a Poseidon2 data jet; the circuits' soundness, completeness and honest-verifier zero knowledge in Lean, with what is assumed; and what jets cost and save in rows, time and proof size.
+
 ## Details
 
 Avon reduces closed $SKI$ terms, plus inert atoms, using three strategies:

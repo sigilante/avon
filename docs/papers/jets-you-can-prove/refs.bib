@@ -1,0 +1,305 @@
+% refs.bib for "Jets You Can Prove".
+%
+% Entries copied from the bibliographies of the related manuscripts
+% (ski-in-ski/mss.bib and skijack/paper/mss.bib, which agree on them) carry
+% no mark.  The combinator-machine entries carry those files' own caveat:
+% page ranges and exact titles should be verified against the sources
+% before submission; Turner1979 and JayGivenWilson2011 are recorded as
+% checked in Avon's DESIGN.md, section 14.
+%
+% Every entry marked "% UNCHECKED" was written without a local .bib entry
+% to copy and has not been compared with its source.
+
+% --- this program ------------------------------------------------------
+
+@article{Davis2025,
+  author  = {N. E. Davis},
+  title   = {Metacircular Virtualization and Practical {N}ock Interpretation},
+  journal = {Urbit Systems Technical Journal},
+  year    = {2025},
+  volume  = {2},
+  number  = {1},
+  url     = {https://ustj.urbit.org/article/v02-i01/metacircular-virtualization-and-practical-nock-interpretation}
+}
+
+@article{Davis2027,
+  author  = {N. E. Davis},
+  title   = {A self-interpreter for {$SKI$}: Authoring semantics for new symbols},
+  journal = {Journal of Functional Programming},
+  year    = {2027},
+  note    = {In review},
+  doi     = {10.5281/zenodo.22867957}
+}
+
+% UNCHECKED: no .bib entry exists locally.  The title is the manuscript's
+% (skijack/paper/mss.tex); the venue is as the author's plan gives it.
+@unpublished{DavisSKIjack,
+  author = {N. E. Davis},
+  title  = {{SKIjack}: A self-hosted compiler for the {$SKI$} calculus},
+  note   = {Submitted to \emph{The Art, Science, and Engineering of Programming}},
+  year   = {2026}
+}
+
+% UNCHECKED: the companion paper, in this repository (docs/papers/avon-runtime/).
+@unpublished{AvonRuntime,
+  author = {{Claude Fable} and N. E. Davis},
+  title  = {Avon: A Runtime for the Pure Combinator Calculus in Which Every
+            Acceleration Carries a Licence},
+  note   = {Companion paper, in the Avon repository under \texttt{docs/papers/avon-runtime/}},
+  year   = {2027}
+}
+
+@misc{Avon,
+  author       = {N. E. Davis},
+  title        = {Avon: an {$SKI$} runtime},
+  howpublished = {\url{https://github.com/sigilante/avon}},
+  year         = {2026}
+}
+
+@misc{LeanSki,
+  author       = {N. E. Davis},
+  title        = {lean-ski: the {$SKI$} calculus and its tools in {Lean}~4},
+  howpublished = {\url{https://github.com/sigilante/lean-ski}},
+  year         = {2026}
+}
+
+% --- combinators and their machines ------------------------------------
+
+@article{Turner1979,
+  author  = {David A. Turner},
+  title   = {A New Implementation Technique for Applicative Languages},
+  journal = {Software: Practice and Experience},
+  volume  = {9},
+  number  = {1},
+  pages   = {31--49},
+  year    = {1979}
+}
+
+@article{Turner1979b,
+  author  = {David A. Turner},
+  title   = {Another Algorithm for Bracket Abstraction},
+  journal = {The Journal of Symbolic Logic},
+  volume  = {44},
+  number  = {2},
+  pages   = {267--270},
+  year    = {1979}
+}
+
+@inproceedings{Hughes1982,
+  author    = {R. John M. Hughes},
+  title     = {Super-Combinators: A New Implementation Method for
+               Applicative Languages},
+  booktitle = {Proceedings of the 1982 ACM Symposium on LISP and
+               Functional Programming},
+  publisher = {ACM},
+  year      = {1982}
+}
+
+@inproceedings{Johnsson1984,
+  author    = {Thomas Johnsson},
+  title     = {Efficient Compilation of Lazy Evaluation},
+  booktitle = {Proceedings of the SIGPLAN Symposium on Compiler
+               Construction},
+  publisher = {ACM},
+  year      = {1984}
+}
+
+@inproceedings{ClarkeEtAl1980,
+  author    = {T. J. W. Clarke and P. J. S. Gladstone and C. D. MacLean
+               and A. C. Norman},
+  title     = {{SKIM} --- The {S}, {K}, {I} Reduction Machine},
+  booktitle = {Proceedings of the 1980 ACM Conference on LISP and
+               Functional Programming},
+  publisher = {ACM},
+  year      = {1980}
+}
+
+@inproceedings{StoyeClarkeNorman1984,
+  author    = {William R. Stoye and T. J. W. Clarke and A. C. Norman},
+  title     = {Some Practical Methods for Rapid Combinator Reduction},
+  booktitle = {Proceedings of the 1984 ACM Symposium on LISP and
+               Functional Programming},
+  publisher = {ACM},
+  year      = {1984}
+}
+
+@book{PeytonJones1987,
+  author    = {Simon L. {Peyton Jones}},
+  title     = {The Implementation of Functional Programming Languages},
+  publisher = {Prentice Hall},
+  year      = {1987}
+}
+
+@article{JayGivenWilson2011,
+  author  = {Barry Jay and Thomas Given-Wilson},
+  title   = {A Combinatory Account of Internal Structure},
+  journal = {Journal of Symbolic Logic},
+  volume  = {76},
+  number  = {3},
+  pages   = {807--826},
+  year    = {2011}
+}
+
+% UNCHECKED: from Avon's DESIGN.md, section 14, whose titles and years are
+% "believed right" and not checked.
+@inproceedings{NaylorRunciman2010,
+  author    = {Matthew Naylor and Colin Runciman},
+  title     = {The {R}educeron Reconfigured},
+  booktitle = {Proceedings of the 15th ACM SIGPLAN International Conference
+               on Functional Programming (ICFP 2010)},
+  publisher = {ACM},
+  year      = {2010}
+}
+
+% UNCHECKED: from Avon's BENCHMARK.md ("Against the Reduceron").
+@article{NaylorRunciman2012,
+  author  = {Matthew Naylor and Colin Runciman},
+  title   = {The {R}educeron reconfigured and re-evaluated},
+  journal = {Journal of Functional Programming},
+  volume  = {22},
+  number  = {4--5},
+  year    = {2012}
+}
+
+% UNCHECKED: title and year from Avon's LEAN-JETS.md; publisher from memory.
+@book{HindleySeldin2008,
+  author    = {J. Roger Hindley and Jonathan P. Seldin},
+  title     = {Lambda-Calculus and Combinators: An Introduction},
+  publisher = {Cambridge University Press},
+  year      = {2008}
+}
+
+@misc{Nock4K,
+  author       = {Curtis Yarvin},
+  title        = {Nock {4K}},
+  year         = {2018},
+  howpublished = {Tlon Corporation, \url{https://docs.urbit.org/language/nock/reference/definition}},
+  note         = {Accessed 2024-02-20}
+}
+
+% --- verified compilation ---------------------------------------------
+
+@inproceedings{KumarEtAl2014,
+  author    = {Ramana Kumar and Magnus O. Myreen and Michael Norrish and Scott Owens},
+  title     = {{CakeML}: A Verified Implementation of {ML}},
+  booktitle = {Proceedings of the 41st ACM SIGPLAN-SIGACT Symposium on Principles of Programming Languages},
+  pages     = {179--191},
+  publisher = {ACM},
+  year      = {2014}
+}
+
+% UNCHECKED
+@article{Leroy2009,
+  author  = {Xavier Leroy},
+  title   = {Formal Verification of a Realistic Compiler},
+  journal = {Communications of the ACM},
+  volume  = {52},
+  number  = {7},
+  pages   = {107--115},
+  year    = {2009}
+}
+
+% UNCHECKED
+@inproceedings{Necula1997,
+  author    = {George C. Necula},
+  title     = {Proof-Carrying Code},
+  booktitle = {Proceedings of the 24th ACM SIGPLAN-SIGACT Symposium on
+               Principles of Programming Languages (POPL 1997)},
+  publisher = {ACM},
+  year      = {1997}
+}
+
+% --- proof systems ------------------------------------------------------
+
+% UNCHECKED: title, venue and eprint number as lean-ski's
+% Ski/ZK/Poseidon2Generic.lean cites them.
+@inproceedings{Poseidon2,
+  author    = {Lorenzo Grassi and Dmitry Khovratovich and Markus Schofnegger},
+  title     = {Poseidon2: A Faster Version of the {P}oseidon Hash Function},
+  booktitle = {Progress in Cryptology -- AFRICACRYPT 2023},
+  publisher = {Springer},
+  year      = {2023},
+  note      = {Cryptology ePrint Archive, Paper 2023/323}
+}
+
+% UNCHECKED: eprint number as lean-ski's Ski/ZK/Poseidon2Grain.lean cites
+% it; title and the other authors from memory.
+@misc{Poseidon,
+  author = {Lorenzo Grassi and Dmitry Khovratovich and Christian Rechberger
+            and Arnab Roy and Markus Schofnegger},
+  title  = {Poseidon: A New Hash Function for Zero-Knowledge Proof Systems},
+  note   = {Cryptology ePrint Archive, Paper 2019/458},
+  year   = {2019}
+}
+
+% UNCHECKED
+@misc{Plonky3,
+  author       = {{Plonky3 contributors}},
+  title        = {Plonky3: a toolkit for polynomial {IOPs}},
+  howpublished = {\url{https://github.com/Plonky3/Plonky3}}
+}
+
+% UNCHECKED
+@misc{Habock2022,
+  author = {Ulrich Hab{\"o}ck},
+  title  = {Multivariate lookups based on logarithmic derivatives},
+  note   = {Cryptology ePrint Archive, Paper 2022/1530},
+  year   = {2022}
+}
+
+% UNCHECKED
+@inproceedings{BenSassonEtAl2018,
+  author    = {Eli Ben-Sasson and Iddo Bentov and Yinon Horesh and Michael Riabzev},
+  title     = {Fast {R}eed--{S}olomon Interactive Oracle Proofs of Proximity},
+  booktitle = {45th International Colloquium on Automata, Languages, and
+               Programming (ICALP 2018)},
+  year      = {2018}
+}
+
+% UNCHECKED
+@inproceedings{FiatShamir1986,
+  author    = {Amos Fiat and Adi Shamir},
+  title     = {How to Prove Yourself: Practical Solutions to Identification
+               and Signature Problems},
+  booktitle = {Advances in Cryptology -- CRYPTO '86},
+  publisher = {Springer},
+  year      = {1987}
+}
+
+% UNCHECKED
+@misc{Bernstein2008,
+  author = {Daniel J. Bernstein},
+  title  = {{ChaCha}, a variant of {Salsa20}},
+  year   = {2008}
+}
+
+% UNCHECKED
+@misc{RiscZero,
+  author       = {{RISC Zero}},
+  title        = {The {RISC} {Z}ero {zkVM}},
+  howpublished = {\url{https://github.com/risc0/risc0}}
+}
+
+% UNCHECKED
+@misc{SP1,
+  author       = {{Succinct Labs}},
+  title        = {{SP1}: a zero-knowledge virtual machine},
+  howpublished = {\url{https://github.com/succinctlabs/sp1}}
+}
+
+% UNCHECKED
+@inproceedings{Jolt,
+  author    = {Arasu Arun and Srinath Setty and Justin Thaler},
+  title     = {Jolt: {SNARKs} for Virtual Machines via Lookups},
+  booktitle = {Advances in Cryptology -- EUROCRYPT 2024},
+  publisher = {Springer},
+  year      = {2024}
+}
+
+% UNCHECKED
+@misc{Cairo,
+  author = {Lior Goldberg and Shahar Papini and Michael Riabzev},
+  title  = {Cairo -- a {T}uring-complete {STARK}-friendly {CPU} architecture},
+  note   = {Cryptology ePrint Archive, Paper 2021/1063},
+  year   = {2021}
+}
