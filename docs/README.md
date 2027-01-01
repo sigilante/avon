@@ -14,6 +14,8 @@
 | [`LEAN-JETS.md`](LEAN-JETS.md) | Which of Avon's C jets are proved in Lean, what each proof covers, and what is next? |
 | [`SKA.md`](SKA.md) | What does subject knowledge analysis offer an SKI runtime, and what did Avon take from it? |
 | [`AUDIT.md`](AUDIT.md) | The codebase audit of 2026-10-05, closed 2026-10-11; a record, with line numbers as they were. |
+| [`papers/avon-runtime/`](papers/avon-runtime/main.pdf) | The systems paper: the runtime, the licence each acceleration carries, and the measurements. |
+| [`papers/jets-you-can-prove/`](papers/jets-you-can-prove/main.pdf) | The zero-knowledge paper, with lean-ski: jets inside a proof of an SKI run. |
 
 ## Reading order
 

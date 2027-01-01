@@ -1,3 +1,10 @@
 build/
 __pycache__/
 .claude/AGENTS.md
+docs/papers/*/main.aux
+docs/papers/*/main.bbl
+docs/papers/*/main.blg
+docs/papers/*/main.fdb_latexmk
+docs/papers/*/main.fls
+docs/papers/*/main.log
+docs/papers/*/main.out
